@@ -272,28 +272,45 @@ export const AuthProvider = ({ children }) => {
             registration_platform: platform,
           });
 
-          // ── Meta CompleteRegistration ──
-          // Fires ONLY here, and only after the write above succeeded:
-          //   • the server record had no `registration_source`, so this account
-          //     has never been through the post-registration flow;
-          //   • the write has just claimed it, so this is exactly once per user
-          //     and can never repeat on a later login, app launch or balance
-          //     change (the old trigger was keyed on the Joba balance, which is
-          //     what made it fire repeatedly).
-          // `created_date` is the account's real creation time and is the source
-          // of truth for "genuinely new registration" — accounts that predate
-          // this marker are existing users, not new registrations, and are
-          // skipped so they never emit a false registration event.
-          const createdAt = Date.parse(currentUser.created_date || '');
-          const isGenuinelyNewAccount =
-            Number.isFinite(createdAt) &&
-            Date.now() - createdAt < 7 * 24 * 60 * 60 * 1000;
-          if (isGenuinelyNewAccount) {
-            trackEvent('sign_up', {}, { dedupeKey: currentUser.id });
-          }
         }
       } catch (srcErr) {
         console.error('[Joba24] Auth: failed to set registration_source:', srcErr?.message);
+      }
+
+      // ── Meta CompleteRegistration ────────────────────────────────────────────
+      // DELIBERATELY NOT inside the `registration_source` write above, and this
+      // is the whole point of the block.
+      //
+      // It used to be nested in that write, so it could only ever fire for an
+      // account whose FIRST signed-in load happened in the app. A person who
+      // clicked a Facebook ad, registered on the website and then installed the
+      // app arrived with `registration_source` already set to 'web' — so the app
+      // skipped the whole block and Meta never received CompleteRegistration for
+      // them. That is every visitor the ad sends to the site first, which is
+      // most of them, and it is why an iOS14+ campaign saw no registration
+      // event at all: the app was never the place they registered.
+      //
+      // The event now depends only on the account itself:
+      //   • `created_date` is the account's real creation time — the source of
+      //     truth for "genuinely new registration". The 7-day window keeps
+      //     long-standing accounts from emitting a false registration event
+      //     when they simply open the app.
+      //   • the user id is the dedupe key, so it is dispatched at most once per
+      //     account on this device — never again on a later login, app launch or
+      //     balance change (the old trigger was keyed on the Joba balance, which
+      //     is what made it fire repeatedly).
+      // Dispatch is a no-op in a plain browser (Meta App Events needs the native
+      // SDK); inside the iOS/Android app it reaches the SDK.
+      try {
+        const createdAt = Date.parse(currentUser.created_date || '');
+        const isGenuinelyNewAccount =
+          Number.isFinite(createdAt) &&
+          Date.now() - createdAt < 7 * 24 * 60 * 60 * 1000;
+        if (isGenuinelyNewAccount) {
+          trackEvent('sign_up', {}, { dedupeKey: currentUser.id });
+        }
+      } catch (regErr) {
+        console.error('[Joba24] Auth: sign_up dispatch failed:', regErr?.message);
       }
 
       // ── WHICH JOURNEY THEY CAME IN ON — RECORDED ONCE ─────────────────────
