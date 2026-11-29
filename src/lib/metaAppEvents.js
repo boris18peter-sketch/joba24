@@ -59,6 +59,29 @@ export async function requestMetaATT() {
 }
 
 /**
+ * Send a harmless CUSTOM event so the pipeline can be proven from a device.
+ * Deliberately not a standard event: a test must never look like a real
+ * CompleteRegistration or Purchase to Meta. Reports what actually happened
+ * instead of swallowing it, because this is a diagnostic.
+ *
+ * @returns {Promise<{ platform: string, sent: boolean }>}
+ */
+export async function sendMetaTestEvent() {
+  const platform = Capacitor.getPlatform();
+  if (platform === 'web') return { platform, sent: false };
+  try {
+    await MetaAppEventsNative.logEvent({
+      name: 'JobaTestEvent',
+      params: { source: 'admin_check' },
+      valueToSum: null,
+    });
+    return { platform, sent: true };
+  } catch {
+    return { platform, sent: false };
+  }
+}
+
+/**
  * Track an event only once per device (uses localStorage flag).
  * Used for permission-based events (Location, Notifications).
  */

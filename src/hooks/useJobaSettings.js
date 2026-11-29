@@ -39,6 +39,10 @@ export const DEFAULT_JOBA_SETTINGS = {
   // 'classic' = one long form, 'slider' = step by step. The admin switches it
   // in Dashboard → Task Form; the same sections feed both.
   task_form_style: 'classic',
+  // Which box the Welcome screen shows first. 'publisher_first' is the
+  // original order, so a settings record written before this existed is
+  // unchanged.
+  welcome_box_order: 'publisher_first',
 };
 
 /** Pricing keys a Brand is allowed to override (mirrors base44/shared/brandSettings.ts). */

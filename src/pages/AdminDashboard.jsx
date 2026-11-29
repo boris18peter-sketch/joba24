@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { format } from 'date-fns';
-import { Users, ClipboardList, ListChecks, Flag, Shield, Search, RefreshCw, X, Loader2, UserCheck, Headphones, Send, Coins, Award, ShieldCheck, Bell, Mail, Trash2, TrendingUp, Download, UserX, Tag, Wallet, Store, Filter, MapPin } from 'lucide-react';
+import { Users, ClipboardList, ListChecks, Flag, Shield, Search, RefreshCw, X, Loader2, UserCheck, Headphones, Send, Coins, Award, ShieldCheck, Bell, Mail, Trash2, TrendingUp, Download, UserX, Tag, Wallet, Store, Filter, MapPin, LayoutGrid } from 'lucide-react';
 import PageHeader from '@/components/PageHeader';
 import NotificationManagerTab from '@/components/NotificationManagerTab';
 import AdminEmailsTab from '@/components/admin/AdminEmailsTab';
@@ -13,6 +13,8 @@ import { isUserVerified, hasSocialVerified } from '@/lib/utils';
 import { exportToCSV } from '@/lib/csvExport';
 import AdminAnalyticsTab from '@/components/admin/AdminAnalyticsTab';
 import AdminPublishFunnelTab from '@/components/admin/AdminPublishFunnelTab';
+import AdminDateRange, { ALL_TIME, inRange } from '@/components/admin/AdminDateRange';
+import WelcomeScreenTab from '@/components/admin/WelcomeScreenTab';
 import BrandsTab from '@/components/admin/BrandsTab';
 import GlobalCategoriesTab from '@/components/admin/GlobalCategoriesTab';
 import TaskFormFieldsTab from '@/components/admin/TaskFormFieldsTab';
@@ -54,6 +56,7 @@ const TAB_GROUPS = [
   { label: 'מערכת', tabs: [
     { key: 'notifications', label: 'התראות', icon: Bell, desc: 'ניהול התראות המערכת למשתמשים' },
     { key: 'emails', label: 'מיילים', icon: Mail, desc: 'אילו אירועים שולחים מייל, הנושא של כל אחד ושליחת בדיקה' },
+    { key: 'welcome', label: 'מסך פתיחה', icon: LayoutGrid, desc: 'סדר הקוביות במסך Welcome — איזו קובייה מוצגת ראשונה' },
     { key: 'brands', label: 'מותגים', icon: Store, desc: 'ניהול המותגים והסביבות במרקטפלייס' },
     { key: 'categories', label: 'קטגוריות', icon: Tag, desc: 'קטלוג הקטגוריות וטפסי המשימות הגלובליים' },
   ] },
@@ -128,7 +131,7 @@ export default function AdminDashboard() {
   const [userSearch, setUserSearch] = useState('');
   const [taskStatusFilter, setTaskStatusFilter] = useState('');
   const [userFilters, setUserFilters] = useState({ verified: false, social: false, profileFilled: false, viaAgent: false, noAgent: false, platform: '', push: false, location: false, dormant: false });
-  const [userDateFilter, setUserDateFilter] = useState('all');
+  const [userDateRange, setUserDateRange] = useState(ALL_TIME);
   // Professional categories the admin is looking at. Empty = every category.
   const [userCategories, setUserCategories] = useState([]);
 
@@ -496,18 +499,9 @@ export default function AdminDashboard() {
       const plat = u.registration_platform || (u.registration_source === 'native' ? 'native' : 'web');
       if (plat !== userFilters.platform) return false;
     }
-    if (userDateFilter !== 'all' && u.created_date) {
-      const created = new Date(u.created_date).getTime();
-      const now = Date.now();
-      const ranges = {
-        today: 24 * 60 * 60 * 1000,
-        '2days': 2 * 24 * 60 * 60 * 1000,
-        week: 7 * 24 * 60 * 60 * 1000,
-        '2weeks': 14 * 24 * 60 * 60 * 1000,
-        month: 30 * 24 * 60 * 60 * 1000,
-      };
-      if (now - created > ranges[userDateFilter]) return false;
-    }
+    // Registration date — quick windows or an exact period, by the account's
+    // own created_date, so an older range reads real history.
+    if (!inRange(u.created_date, userDateRange)) return false;
     return true;
   });
 
@@ -757,26 +751,9 @@ export default function AdminDashboard() {
                   </button>
                 );
               })}
-              <select
-                value={userDateFilter}
-                onChange={e => setUserDateFilter(e.target.value)}
-                style={{
-                  padding: '5px 12px', borderRadius: 20, fontSize: 11, fontWeight: 700,
-                  border: `1px solid ${userDateFilter !== 'all' ? '#0f2b6b' : 'var(--border-1)'}`,
-                  background: userDateFilter !== 'all' ? '#0f2b6b' : 'var(--surface-2)',
-                  color: userDateFilter !== 'all' ? 'white' : 'var(--text-2)',
-                  cursor: 'pointer', outline: 'none',
-                }}
-              >
-                <option value="all">כל הזמנים</option>
-                <option value="today">24 שעות אחרונות</option>
-                <option value="2days">יומיים אחרונים</option>
-                <option value="week">שבוע אחרון</option>
-                <option value="2weeks">שבועיים אחרונים</option>
-                <option value="month">חודש אחרון</option>
-              </select>
-              {(userFilters.verified || userFilters.social || userFilters.profileFilled || userFilters.viaAgent || userFilters.noAgent || userFilters.platform || userFilters.push || userFilters.location || userFilters.dormant || userDateFilter !== 'all' || userCategories.length > 0) && (
-                <button onClick={() => { setUserFilters({ verified: false, social: false, profileFilled: false, viaAgent: false, noAgent: false, platform: '', push: false, location: false, dormant: false }); setUserDateFilter('all'); setUserCategories([]); }}
+              <AdminDateRange value={userDateRange} onChange={setUserDateRange} />
+              {(userFilters.verified || userFilters.social || userFilters.profileFilled || userFilters.viaAgent || userFilters.noAgent || userFilters.platform || userFilters.push || userFilters.location || userFilters.dormant || userDateRange.preset !== 'all' || userCategories.length > 0) && (
+                <button onClick={() => { setUserFilters({ verified: false, social: false, profileFilled: false, viaAgent: false, noAgent: false, platform: '', push: false, location: false, dormant: false }); setUserDateRange(ALL_TIME); setUserCategories([]); }}
                   style={{ padding: '5px 12px', borderRadius: 20, fontSize: 11, fontWeight: 700, background: '#fef2f2', color: '#dc2626', border: '1px solid #fecaca', cursor: 'pointer' }}>
                   נקה פילטרים
                 </button>
@@ -975,6 +952,11 @@ export default function AdminDashboard() {
         {/* EMAIL CENTRE — the email side of every notification event */}
         {tab === 'emails' && (
           <AdminEmailsTab />
+        )}
+
+        {/* WELCOME SCREEN — which box leads, decided by the campaign's audience */}
+        {tab === 'welcome' && (
+          <WelcomeScreenTab />
         )}
 
         {/* REFERRALS TAB */}

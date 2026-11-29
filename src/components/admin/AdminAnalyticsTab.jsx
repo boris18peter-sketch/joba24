@@ -10,23 +10,47 @@ import {
 } from 'lucide-react';
 import { isUserVerified, hasSocialVerified } from '@/lib/utils';
 import { getCategoryLabel } from '@/lib/categories';
+import AdminDateRange, { ALL_TIME, inRange, rangeLabel, rangeBounds } from '@/components/admin/AdminDateRange';
+import MetaEventsCheck from '@/components/admin/MetaEventsCheck';
 
 /**
  * Admin Analytics Tab — funnel analytics showing where users are in the
  * onboarding process: downloads → registration → profile → KYC → social.
  */
-export default function AdminAnalyticsTab({ allUsers = [] }) {
+export default function AdminAnalyticsTab({ allUsers: allUsersRaw = [] }) {
   const { user: me } = useAuth();
   const [showRecent, setShowRecent] = useState(true);
+  const [range, setRange] = useState(ALL_TIME);
 
-  // Fetch all referral events (downloads) — service-role via admin
-  const { data: referralEvents = [], isLoading: loadingEvents } = useQuery({
-    queryKey: ['adminReferralEvents'],
-    queryFn: () => base44.entities.ReferralEvent.list('-created_date', 500),
+  // ── EVERY NUMBER ON THIS SCREEN FOLLOWS THE CHOSEN WINDOW ────────────────
+  // The funnel is computed from the accounts themselves, so scoping is applied
+  // to the records by their own `created_date` — which means an older window
+  // reads real history and not a "last N rows" slice. `inRange` is the same
+  // rule the other admin panels use, so two panels can never disagree about
+  // what "the last 7 days" means.
+  const allUsers = allUsersRaw.filter((u) => inRange(u.created_date, range));
+
+  // Fetch the download/referral events — service-role via admin. A chosen
+  // window is asked for in the QUERY, so a range from months ago returns that
+  // range rather than whatever the 500 most recent rows happen to be.
+  const { data: referralEventsRaw = [], isLoading: loadingEvents } = useQuery({
+    queryKey: ['adminReferralEvents', range.preset, range.from, range.to],
+    queryFn: async () => {
+      const { start, end } = rangeBounds(range);
+      const query = {};
+      if (start != null || end != null) {
+        query.created_date = {};
+        if (start != null) query.created_date.$gte = new Date(start).toISOString();
+        if (end != null) query.created_date.$lte = new Date(end).toISOString();
+      }
+      const page = await base44.entities.ReferralEvent.filter(query, { sort: '-created_date', limit: 500 });
+      return page?.items || [];
+    },
     enabled: me?.role === 'admin',
     staleTime: 60000,
     refetchOnWindowFocus: false,
   });
+  const referralEvents = referralEventsRaw.filter((e) => inRange(e.created_date, range));
 
   // ── Funnel computation ──
   const totalUsers = allUsers.length;
@@ -73,6 +97,12 @@ export default function AdminAnalyticsTab({ allUsers = [] }) {
 
   return (
     <div dir="rtl">
+      {/* Which period every figure below describes */}
+      <AdminDateRange value={range} onChange={setRange} style={{ marginBottom: 12 }} />
+      <div style={{ fontSize: 11, color: 'var(--text-3)', fontWeight: 700, marginBottom: 12 }}>
+        מציג נתונים עבור: {rangeLabel(range)}
+      </div>
+
       {/* Funnel */}
       <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text-1)', marginBottom: 10 }}>
         משפך ההמרה — מהורדה עד אימות
@@ -227,6 +257,9 @@ export default function AdminAnalyticsTab({ allUsers = [] }) {
           </div>
         )}
       </div>
+
+      {/* Does the app actually reach Meta? Answered from a device, not guessed. */}
+      <MetaEventsCheck />
     </div>
   );
 }

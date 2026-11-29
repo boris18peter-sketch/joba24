@@ -8,6 +8,7 @@ import {
 } from '@/lib/onboardingTrack';
 import { useLanguage } from '@/lib/LanguageContext';
 import { useRegistrationCount } from '@/hooks/useRegistrationCount';
+import { useJobaSettings } from '@/hooks/useJobaSettings';
 import OnboardingFooter from '@/components/onboarding/OnboardingFooter';
 import LoginPromptModal from '@/components/LoginPromptModal';
 
@@ -43,7 +44,6 @@ const BOXES = [
     // never quote different totals.
     proofCount: true,
     ctaKey: 'onb_box_publish_cta',
-    plain: false,
   },
   {
     track: TRACKS.WORKER,
@@ -52,7 +52,6 @@ const BOXES = [
     proofKey: 'onb_box_worker_proof',
     proofCount: false,
     ctaKey: 'onb_box_worker_cta',
-    plain: true,
   },
 ];
 
@@ -61,6 +60,16 @@ export default function TrackChoice({ onChoose }) {
   const CtaArrow = isRTL ? ArrowLeft : ArrowRight;
   const navigate = useNavigate();
   const joinedCount = useRegistrationCount();
+
+  // Which box is on top is the admin's decision (Dashboard → מסך פתיחה): a
+  // campaign that brings professionals must lead with the earning box. The
+  // brand-coloured button follows the POSITION and not the box, so the top one
+  // always carries the emphasis and the screen keeps reading as one clear choice
+  // followed by its alternative.
+  const { settings } = useJobaSettings();
+  const orderedBoxes = settings.welcome_box_order === 'worker_first'
+    ? [BOXES[1], BOXES[0]]
+    : BOXES;
 
   // A returning visitor — someone who published here before and has now opened
   // the app, or landed on the campaign link again — already HAS an account. They
@@ -114,7 +123,7 @@ export default function TrackChoice({ onChoose }) {
             lockup with nothing between them. */}
         <div className="j-hero-main j-hero-main-close">
           <div className="j-hero-boxes">
-            {BOXES.map((box, i) => (
+            {orderedBoxes.map((box, i) => (
               <motion.div
                 key={box.track}
                 className="j-hero-box"
@@ -140,7 +149,7 @@ export default function TrackChoice({ onChoose }) {
                   </div>
                 </div>
 
-                <span className={`j-hero-box-cta${box.plain ? ' j-hero-box-cta-plain' : ''}`}>
+                <span className={`j-hero-box-cta${i > 0 ? ' j-hero-box-cta-plain' : ''}`}>
                   {t(box.ctaKey)}
                   <CtaArrow size={18} />
                 </span>

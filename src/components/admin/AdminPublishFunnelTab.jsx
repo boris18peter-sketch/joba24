@@ -6,6 +6,7 @@ import { he } from 'date-fns/locale';
 import { Loader2, TrendingDown, Megaphone, UserX, Users, CheckCircle2 } from 'lucide-react';
 import FunnelSegmentTable from '@/components/admin/funnel/FunnelSegmentTable';
 import TrackingHealth from '@/components/admin/funnel/TrackingHealth';
+import AdminDateRange, { rangeBounds, rangeLabel } from '@/components/admin/AdminDateRange';
 
 /**
  * Admin — where publishing attempts stop.
@@ -33,13 +34,6 @@ const STEPS = [
 
 const STEP_LABEL = Object.fromEntries(STEPS.map(s => [s.key, s.label]));
 
-const RANGES = [
-  { key: '7', label: '7 ימים' },
-  { key: '30', label: '30 יום' },
-  { key: '90', label: '90 יום' },
-  { key: 'all', label: 'הכל' },
-];
-
 function StatCard({ icon, value, label, tone }) {
   return (
     <div style={{
@@ -57,14 +51,20 @@ function StatCard({ icon, value, label, tone }) {
 }
 
 export default function AdminPublishFunnelTab() {
-  const [range, setRange] = useState('30');
+  // 30 days is still the opening view; any exact period can be asked for, and
+  // the window is applied to the attempts' own dates so an older period reads
+  // real history rather than the most recent 500 rows.
+  const [range, setRange] = useState({ preset: '30', from: '', to: '' });
+  const bounds = rangeBounds(range);
 
   const { data: events = [], isLoading } = useQuery({
-    queryKey: ['adminPublishFunnel', range],
+    queryKey: ['adminPublishFunnel', range.preset, range.from, range.to],
     queryFn: async () => {
       const query = {};
-      if (range !== 'all') {
-        query.first_seen_at = { $gte: new Date(Date.now() - Number(range) * 86400000).toISOString() };
+      if (bounds.start != null || bounds.end != null) {
+        query.first_seen_at = {};
+        if (bounds.start != null) query.first_seen_at.$gte = new Date(bounds.start).toISOString();
+        if (bounds.end != null) query.first_seen_at.$lte = new Date(bounds.end).toISOString();
       }
       const page = await base44.entities.PublishFunnelEvent.filter(query, { sort: '-created_date', limit: 500 });
       return page?.items || [];
@@ -170,24 +170,8 @@ export default function AdminPublishFunnelTab() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }} dir="rtl">
 
-      {/* Range */}
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-        {RANGES.map(r => (
-          <button
-            key={r.key}
-            onClick={() => setRange(r.key)}
-            style={{
-              height: 34, padding: '0 14px', borderRadius: 10, cursor: 'pointer',
-              fontSize: 12.5, fontWeight: 700,
-              background: range === r.key ? 'var(--brand-primary)' : 'var(--surface-2)',
-              color: range === r.key ? '#fff' : 'var(--text-2)',
-              border: `1px solid ${range === r.key ? 'var(--brand-primary)' : 'var(--border-1)'}`,
-            }}
-          >
-            {r.label}
-          </button>
-        ))}
-      </div>
+      {/* Range — quick windows plus an exact from/to period */}
+      <AdminDateRange value={range} onChange={setRange} />
 
       {/* Is the funnel empty, or is the instrument broken? Answered before any
           other number on this screen is worth reading. */}
@@ -195,7 +179,7 @@ export default function AdminPublishFunnelTab() {
         events={events}
         everCount={ever?.count ?? 0}
         lastEverAt={ever?.lastAt ? format(new Date(ever.lastAt), 'd בMMM, HH:mm', { locale: he }) : null}
-        rangeLabel={RANGES.find(r => r.key === range)?.label || range}
+        rangeLabel={rangeLabel(range)}
       />
 
       {total === 0 ? (
