@@ -106,15 +106,17 @@ export const EVENTS = {
   /* ── Worker funnel ── */
   task_viewed: {
     // Meta and TikTok both have a real ViewContent standard event — the
-    // closest honest match for opening a task listing.
-    meta: 'ViewContent',
+    // closest honest match for opening a task listing. Meta's column carries
+    // the event's RESERVED raw name (see metaAppEvents.js), which is what makes
+    // it count as the standard event rather than a same-named custom one.
+    meta: 'fb_mobile_content_view',
     firebase: 'task_viewed',
     tiktok: 'ViewContent',
     dedup: 'session',
   },
   application_submitted: {
     // Meta's SubmitApplication is a real standard event and matches exactly.
-    meta: 'SubmitApplication',
+    meta: 'fb_mobile_submit_application',
     firebase: 'application_submitted',
     tiktok: 'application_submitted',
     dedup: 'id',
@@ -136,7 +138,7 @@ export const EVENTS = {
 
   /* ── Monetization ── */
   purchase: {
-    meta: 'Purchase',
+    meta: 'fb_mobile_purchase',
     firebase: 'purchase',
     tiktok: 'Purchase',
     dedup: 'id',

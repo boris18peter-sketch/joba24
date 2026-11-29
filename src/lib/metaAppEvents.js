@@ -10,14 +10,24 @@ const MetaAppEventsNative = registerPlugin('MetaAppEvents', {
   }),
 });
 
-// Standard + custom event names for Joba24
+// ── STANDARD EVENTS USE THEIR RESERVED RAW NAMES ──────────────────────────
+// A standard Meta event is identified by the RESERVED string Meta assigned it,
+// not by its display name: CompleteRegistration is `fb_mobile_complete_registration`
+// and Purchase is `fb_mobile_purchase`. Sending "CompleteRegistration" creates a
+// CUSTOM event that merely shares the display name, which an ad set optimising on
+// the standard event never sees.
+//
+// These names are sent as-is and understood by both native SDKs (they are exactly
+// what the SDKs' own constants contain), so the same code is correct on iOS and
+// Android without a platform-specific mapping. Custom Joba24 events keep their
+// own readable names, which is correct — they have no standard equivalent.
 export const MetaEvents = {
-  CompleteRegistration: 'CompleteRegistration',
+  CompleteRegistration: 'fb_mobile_complete_registration',
+  Purchase: 'fb_mobile_purchase',
   WorkerProfileCompleted: 'WorkerProfileCompleted',
   LocationEnabled: 'LocationEnabled',
   NotificationsEnabled: 'NotificationsEnabled',
   KYCCompleted: 'KYCCompleted',
-  Purchase: 'Purchase',
 };
 
 /**

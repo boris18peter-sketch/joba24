@@ -119,6 +119,7 @@ export default function UserRow({ user, onToggleBlock, onSetAgent, onSendCredits
   const [showAgentModal, setShowAgentModal] = useState(false);
   const [showCreditsModal, setShowCreditsModal] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [socialLoading, setSocialLoading] = useState(null);
   const navigate = useNavigate();
   const isAgent = user.role === 'agent';
   // The user's REAL access, computed by the same rule the app enforces — so the
@@ -140,6 +141,32 @@ export default function UserRow({ user, onToggleBlock, onSetAgent, onSendCredits
     navigator.clipboard.writeText(`${window.location.origin}/?ref=${user.agent_code}`);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
+  };
+
+  // ── אישור ידני של חיבור לרשת חברתית ────────────────────────────────────
+  // הסריקה האוטומטית קוראת את הביו של הפרופיל, ופייסבוק חוסמת קריאה כזו
+  // לגמרי. לכן מי שמנסה לחבר פייסבוק נשאר "ממתין" והבקשה מגיעה לתמיכה עם
+  // הקוד. כאן מאשרים אותה: הקוד מוצג ליד החשבון כדי שאפשר לפתוח את הפרופיל
+  // ולהשוות, ולחיצה אחת מסמנת את הרשת כמאומתת.
+  const socialPending = [
+    { key: 'instagram', label: 'אינסטגרם' },
+    { key: 'facebook', label: 'פייסבוק' },
+    { key: 'tiktok', label: 'טיקטוק' },
+  ]
+    .filter((n) => user[`${n.key}_username`] && !user[`${n.key}_verified`])
+    .map((n) => ({
+      ...n,
+      username: user[`${n.key}_username`],
+      code: user[`${n.key}_verify_code`],
+    }));
+
+  const approveSocial = async (key) => {
+    setSocialLoading(key);
+    try {
+      await onSetAgent(user, { [`${key}_verified`]: true });
+    } finally {
+      setSocialLoading(null);
+    }
   };
 
   return (
@@ -293,6 +320,41 @@ export default function UserRow({ user, onToggleBlock, onSetAgent, onSendCredits
                   </a>
                 )}
               </div>
+
+              {/* חיבורים שממתינים לאישור — הקוד מוצג כאן כדי שאפשר לבדוק */}
+              {socialPending.length > 0 && (
+                <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  {socialPending.map((p) => (
+                    <div
+                      key={p.key}
+                      style={{ display: 'flex', alignItems: 'center', gap: 6, background: 'var(--surface-2)', border: '1px solid var(--border-1)', borderRadius: 8, padding: '5px 8px' }}
+                    >
+                      <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text-2)' }}>{p.label}</span>
+                      <a
+                        href={socialProfileUrl(p.key, p.username)}
+                        target="_blank"
+                        rel="noreferrer"
+                        style={{ fontSize: 10.5, color: 'var(--brand-primary)', fontWeight: 700, textDecoration: 'none' }}
+                      >
+                        @{p.username}
+                      </a>
+                      {p.code && (
+                        <span style={{ fontSize: 10.5, color: 'var(--text-3)', fontWeight: 700 }}>קוד {p.code}</span>
+                      )}
+                      <button
+                        onClick={(e) => { e.stopPropagation(); approveSocial(p.key); }}
+                        disabled={socialLoading === p.key}
+                        style={{ marginInlineStart: 'auto', height: 26, padding: '0 10px', borderRadius: 7, border: '1px solid var(--color-warning-border)', background: 'var(--color-warning-bg)', color: '#92400e', fontSize: 10.5, fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 3 }}
+                      >
+                        {socialLoading === p.key
+                          ? <Loader2 size={11} className="animate-spin" />
+                          : <Award size={11} />}
+                        אשר
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
