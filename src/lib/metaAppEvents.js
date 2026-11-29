@@ -36,6 +36,28 @@ export async function trackMetaEvent(eventName, params = {}, valueToSum = null) 
 }
 
 /**
+ * Log a Meta App Event and REPORT whether the native SDK accepted it.
+ *
+ * `trackMetaEvent` above swallows failures, which is right for decorative
+ * events but wrong for a conversion the ad campaign optimises on: a swallowed
+ * failure is indistinguishable from a delivery, so the caller can never know to
+ * retry. This variant resolves `{ sent: true }` only when the native bridge
+ * confirmed the event.
+ *
+ * @returns {Promise<{ sent: boolean, reason?: string }>}
+ */
+export async function trackMetaEventConfirmed(eventName, params = {}, valueToSum = null) {
+  const platform = Capacitor.getPlatform();
+  if (platform === 'web') return { sent: false, reason: 'web' };
+  try {
+    await MetaAppEventsNative.logEvent({ name: eventName, params, valueToSum });
+    return { sent: true };
+  } catch (err) {
+    return { sent: false, reason: String(err?.message || err || 'error') };
+  }
+}
+
+/**
  * Set the user ID for Meta attribution. Call after login, clear on logout.
  */
 export async function setMetaUserId(userId) {

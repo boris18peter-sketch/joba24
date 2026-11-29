@@ -5,6 +5,7 @@ import { appParams } from '@/lib/app-params';
 import { isNativeLike } from '@/lib/nativeEnv';
 import { detectMobilePlatform } from '@/lib/utils';
 import { trackEvent, setAnalyticsUser, clearAnalyticsUser } from '@/lib/analytics';
+import { reportRegistration } from '@/lib/analytics/registration';
 import { applyDisplayName } from '@/lib/displayName';
 import { resolveJourneyTrack } from '@/lib/onboardingTrack';
 import { createAxiosClient } from '@base44/sdk/dist/utils/axios-client';
@@ -301,17 +302,12 @@ export const AuthProvider = ({ children }) => {
       //     is what made it fire repeatedly).
       // Dispatch is a no-op in a plain browser (Meta App Events needs the native
       // SDK); inside the iOS/Android app it reaches the SDK.
-      try {
-        const createdAt = Date.parse(currentUser.created_date || '');
-        const isGenuinelyNewAccount =
-          Number.isFinite(createdAt) &&
-          Date.now() - createdAt < 7 * 24 * 60 * 60 * 1000;
-        if (isGenuinelyNewAccount) {
-          trackEvent('sign_up', {}, { dedupeKey: currentUser.id });
-        }
-      } catch (regErr) {
-        console.error('[Joba24] Auth: sign_up dispatch failed:', regErr?.message);
-      }
+      // The dispatch itself lives in analytics/registration.js: it parses the
+      // stored creation date the way WebKit needs, sends CompleteRegistration
+      // through the native SDK as Meta's STANDARD event, and only records the
+      // account as reported once the SDK confirmed it — retrying on later
+      // launches until then. See that file for why each of those matters.
+      reportRegistration(currentUser);
 
       // ── WHICH JOURNEY THEY CAME IN ON — RECORDED ONCE ─────────────────────
       // The track lived only in this device's browser storage, so the launch

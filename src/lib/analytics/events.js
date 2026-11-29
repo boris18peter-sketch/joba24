@@ -42,7 +42,11 @@ export const EVENTS = {
     auto: true,
   },
   sign_up: {
-    meta: 'CompleteRegistration',
+    // Meta is deliberately NOT dispatched from here. CompleteRegistration is
+    // the conversion the ad campaign optimises on, so it must be CONFIRMED by
+    // the native SDK and retried until it is — a contract this generic
+    // one-shot dispatch cannot offer (see ./registration.js).
+    meta: null,
     firebase: 'sign_up',
     tiktok: 'Registration',
     dedup: 'once',
