@@ -7,6 +7,7 @@ import { useEffect, useRef } from 'react';
 import React, { Suspense } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { base44 } from '@/api/base44Client';
+import { Capacitor } from '@capacitor/core';
 import PageNotFound from './lib/PageNotFound';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import { LanguageProvider, useLanguage } from '@/lib/LanguageContext';
@@ -184,6 +185,22 @@ function CaptureRefCode() {
     if (!deviceId) {
       deviceId = 'dev_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
       localStorage.setItem('joba24_device_id', deviceId);
+
+      // ── A BRAND-NEW DEVICE IS A REAL INSTALL ────────────────────────────────
+      // The admin funnel could only count downloads that arrived through an
+      // agent link, so a paid install (Google/Meta ad) was invisible and the
+      // funnel read "0 הורדות" on a day that had installs. This records the
+      // install itself, once, at the device's first launch.
+      //
+      // Deliberately INSIDE this branch: a device that already has an id is not
+      // a new install, so an existing user opening the app after an update can
+      // never be counted as one.
+      if (Capacitor.isNativePlatform()) {
+        base44.entities.AppInstall.create({
+          device_id: deviceId,
+          platform: Capacitor.getPlatform(),
+        }).catch(() => {});
+      }
     }
 
     const params = new URLSearchParams(window.location.search);

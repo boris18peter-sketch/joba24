@@ -30,20 +30,43 @@ export default function AdminAnalyticsTab({ allUsers: allUsersRaw = [] }) {
   // what "the last 7 days" means.
   const allUsers = allUsersRaw.filter((u) => inRange(u.created_date, range));
 
-  // Fetch the download/referral events — service-role via admin. A chosen
-  // window is asked for in the QUERY, so a range from months ago returns that
-  // range rather than whatever the 500 most recent rows happen to be.
+  // ── DOWNLOADS: the installs themselves, not only the agent links ──────────
+  // This row used to count ReferralEvent rows, and those are created ONLY when
+  // the app is opened with an agent's `?ref=` code. A paid install (Google /
+  // Meta ad) creates no such row, so the funnel showed "0 הורדות" on a day that
+  // did have installs while registrations kept climbing. The filter was not
+  // wrong: the row was counting the wrong thing.
+  //
+  // Installs are now recorded by the app on a device's first launch
+  // (AppInstall). The historical agent rows stay in the union, deduplicated by
+  // device_id, so older periods read the way they always did and a new
+  // agent-referred install is never counted twice.
+  const { start: rangeStart, end: rangeEnd } = rangeBounds(range);
+  const dateQuery = {};
+  if (rangeStart != null || rangeEnd != null) {
+    dateQuery.created_date = {};
+    if (rangeStart != null) dateQuery.created_date.$gte = new Date(rangeStart).toISOString();
+    if (rangeEnd != null) dateQuery.created_date.$lte = new Date(rangeEnd).toISOString();
+  }
+
+  const { data: installRows = [], isLoading: loadingInstalls } = useQuery({
+    queryKey: ['adminInstalls', range.preset, range.from, range.to],
+    queryFn: async () => {
+      const page = await base44.entities.AppInstall.filter(
+        { ...dateQuery, platform: { $in: ['ios', 'android'] } },
+        { sort: '-created_date', limit: 500 },
+      );
+      return page?.items || [];
+    },
+    enabled: me?.role === 'admin',
+    staleTime: 60000,
+    refetchOnWindowFocus: false,
+  });
+
   const { data: referralEventsRaw = [], isLoading: loadingEvents } = useQuery({
     queryKey: ['adminReferralEvents', range.preset, range.from, range.to],
     queryFn: async () => {
-      const { start, end } = rangeBounds(range);
-      const query = {};
-      if (start != null || end != null) {
-        query.created_date = {};
-        if (start != null) query.created_date.$gte = new Date(start).toISOString();
-        if (end != null) query.created_date.$lte = new Date(end).toISOString();
-      }
-      const page = await base44.entities.ReferralEvent.filter(query, { sort: '-created_date', limit: 500 });
+      const page = await base44.entities.ReferralEvent.filter(dateQuery, { sort: '-created_date', limit: 500 });
       return page?.items || [];
     },
     enabled: me?.role === 'admin',
@@ -52,11 +75,16 @@ export default function AdminAnalyticsTab({ allUsers: allUsersRaw = [] }) {
   });
   const referralEvents = referralEventsRaw.filter((e) => inRange(e.created_date, range));
 
+  // One device = one download, whichever source reported it.
+  const downloadedDevices = new Set();
+  for (const row of [...referralEvents, ...installRows]) {
+    if (row.device_id && inRange(row.created_date, range)) downloadedDevices.add(row.device_id);
+  }
+
   // ── Funnel computation ──
   const totalUsers = allUsers.length;
-  const totalDownloads = referralEvents.length;
-  const registeredFromDownloads = referralEvents.filter(e => e.registered).length;
-  const pendingDownloads = totalDownloads - registeredFromDownloads;
+  const totalDownloads = downloadedDevices.size;
+  const pendingDownloads = Math.max(0, totalDownloads - totalUsers);
 
   const profileCompleted = allUsers.filter(u =>
     u.phone && u.preferred_categories?.length > 0
@@ -108,7 +136,7 @@ export default function AdminAnalyticsTab({ allUsers: allUsersRaw = [] }) {
         משפך ההמרה — מהורדה עד אימות
       </div>
 
-      {loadingEvents ? (
+      {loadingEvents || loadingInstalls ? (
         <div style={{ display: 'flex', justifyContent: 'center', padding: 40 }}>
           <Loader2 size={24} className="animate-spin" color="#1a6fd4" />
         </div>
@@ -117,7 +145,6 @@ export default function AdminAnalyticsTab({ allUsers: allUsersRaw = [] }) {
           {funnelSteps.map((step, i) => {
             const prevValue = i > 0 ? funnelSteps[i - 1].value : 0;
             const conv = conversionRate(step.value, prevValue);
-            const pct = totalUsers > 0 ? Math.round((step.value / totalUsers) * 100) : 0;
             return (
               <div key={step.label} style={{
                 background: 'var(--surface-2)', borderRadius: 14,
@@ -138,7 +165,7 @@ export default function AdminAnalyticsTab({ allUsers: allUsersRaw = [] }) {
                   <div style={{ marginTop: 6, height: 6, borderRadius: 3, background: 'var(--surface-3)', overflow: 'hidden' }}>
                     <div style={{
                       height: '100%', borderRadius: 3, background: step.color,
-                      width: `${totalUsers > 0 ? Math.max(2, (step.value / totalUsers) * 100) : 0}%`,
+                      width: `${totalUsers > 0 ? Math.min(100, Math.max(2, (step.value / totalUsers) * 100)) : 0}%`,
                       transition: 'width 0.4s ease',
                     }} />
                   </div>
@@ -148,11 +175,6 @@ export default function AdminAnalyticsTab({ allUsers: allUsersRaw = [] }) {
                   {conv !== null && i > 0 && (
                     <div style={{ fontSize: 10, fontWeight: 700, color: conv >= 50 ? '#16a34a' : '#d97706' }}>
                       {conv}% מהשלב הקודם
-                    </div>
-                  )}
-                  {i === 0 && (
-                    <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-3)' }}>
-                      {pct}% מהרשומים
                     </div>
                   )}
                 </div>

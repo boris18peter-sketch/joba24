@@ -60,6 +60,25 @@ export function rangeBounds(range) {
 }
 
 /**
+ * Parses a record's own timestamp.
+ *
+ * Stored values do not always carry a zone designator: `created_date` comes
+ * back as `2026-11-15T05:41:32.500000` on some entities and with a trailing `Z`
+ * on others. JavaScript reads a date-time WITHOUT a zone as LOCAL time, so a
+ * UTC value was being shifted by the admin's own offset — a record created at
+ * 01:00 local was filed under the previous day, and "היום" quietly missed it.
+ * A missing zone is therefore read as UTC, and the six-digit fraction is
+ * trimmed to the three digits the format allows.
+ */
+export function parseRecordDate(value) {
+  if (!value) return NaN;
+  let s = String(value).trim();
+  s = s.replace(/(\.\d{3})\d+/, '$1');
+  if (!/(?:Z|[+-]\d{2}:?\d{2})$/i.test(s)) s += 'Z';
+  return Date.parse(s);
+}
+
+/**
  * True when a record's own date falls inside the chosen window.
  * A record with no usable date is never hidden by a date filter — it is not
  * evidence of being outside the window.
@@ -67,7 +86,7 @@ export function rangeBounds(range) {
 export function inRange(dateStr, range) {
   const { start, end } = rangeBounds(range);
   if (start == null && end == null) return true;
-  const t = Date.parse(dateStr || '');
+  const t = parseRecordDate(dateStr);
   if (!Number.isFinite(t)) return true;
   if (start != null && t < start) return false;
   if (end != null && t > end) return false;

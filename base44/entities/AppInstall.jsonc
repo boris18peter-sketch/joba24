@@ -1,0 +1,50 @@
+{
+  "name": "AppInstall",
+  "type": "object",
+  "properties": {
+    "device_id": {
+      "type": "string",
+      "description": "Anonymous device identifier created by the app on first launch. One row per install; the same device never reports twice."
+    },
+    "platform": {
+      "type": "string",
+      "enum": [
+        "ios",
+        "android",
+        "web"
+      ],
+      "enumColors": [
+        "blue",
+        "green",
+        "gray"
+      ],
+      "default": "web",
+      "description": "Platform the install was reported from. Only native installs count as a download in the admin funnel."
+    },
+    "app_version": {
+      "type": "string",
+      "description": "Client app version at first launch, for diagnosing a store build that predates a feature."
+    }
+  },
+  "required": [
+    "device_id"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {},
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
