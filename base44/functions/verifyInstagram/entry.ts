@@ -470,6 +470,21 @@ export default async function(req) {
       if (!clean || clean.length < 2 || clean.length > 50) {
         return Response.json({ error: 'שם משתמש לא תקין' }, { status: 400 });
       }
+      // ── A NAME IS NOT AN ADDRESS ──────────────────────────────────────────
+      // A handle or a profile LINK names a profile; a display name ("yuda
+      // koren") and an email do not, on any of these networks. Storing one
+      // produced a connection whose link opened the network's SEARCH instead of
+      // the person — 31 of the 44 stored Facebook values are names and 4 are
+      // emails, which is why tapping a profile's Facebook row never led to it.
+      // Refused here, at the single place a social value is written, so the app
+      // can never hold one again whatever screen or API call sends it.
+      if (/[\s@]/.test(clean.replace(/^@+/, ''))) {
+        return Response.json({
+          error: platform === 'facebook'
+            ? 'זה נראה כמו שם ולא כמו קישור לפרופיל. פתח את הפרופיל שלך בפייסבוק, העתק את הקישור (⋯ ← העתק קישור) והדבק אותו כאן.'
+            : 'הזן שם משתמש או קישור לפרופיל — לא שם מלא.',
+        }, { status: 400 });
+      }
       const code = generateCode();
       // ── A NEW CODE IS NOT A REVOCATION ──────────────────────────────────
       // Generating a code used to clear the verified flag unconditionally, so a

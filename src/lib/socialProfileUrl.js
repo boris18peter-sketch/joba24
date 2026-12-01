@@ -125,6 +125,33 @@ export function socialProfileUrl(platform, raw) {
 }
 
 /**
+ * True when the stored value names an ACTUAL profile — a handle or a profile
+ * link — rather than a display name or an email.
+ *
+ * ── WHY THIS IS SEPARATE FROM socialProfileUrl ──────────────────────────────
+ * A display name ("yuda koren") has no profile address on any of these
+ * networks, so socialProfileUrl can only fall back to the network's search for
+ * that name. That is a fine last resort for something already stored, but it is
+ * NOT a profile: 31 of the 44 stored Facebook values are display names and 4 are
+ * emails, which is exactly why tapping them never opened the person. Callers use
+ * this to tell "a real profile" apart from "a name we cannot turn into a link",
+ * so a name is never accepted or presented as a connection.
+ */
+export function hasProfileAddress(platform, raw) {
+  const stored = String(raw || '').trim();
+  if (!stored) return false;
+  // An email is not a handle on any network, and neither is a name with spaces.
+  if (stored.replace(/^@+/, '').includes('@')) return false;
+
+  const url = asNetworkUrl(stored);
+  if (url) {
+    // A link with no path is the network's home page, not a profile.
+    return url.pathname.replace(/\/+$/, '').length > 1;
+  }
+  return !!cleanSocialHandle(stored);
+}
+
+/**
  * The Facebook APP's URL for a profile page.
  *
  * Tapping a facebook.com link from inside another app opened that app's own

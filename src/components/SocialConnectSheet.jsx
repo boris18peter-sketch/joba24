@@ -10,6 +10,7 @@ import { toast } from 'sonner';
 import { Capacitor } from '@capacitor/core';
 import { Browser } from '@capacitor/browser';
 import { isUserVerified, copyToClipboard } from '@/lib/utils';
+import { hasProfileAddress } from '@/lib/socialProfileUrl';
 import GoldCheckBadge from '@/components/GoldCheckBadge';
 import { useAuth } from '@/lib/AuthContext';
 import { useLanguage } from '@/lib/LanguageContext';
@@ -29,6 +30,11 @@ export const PLATFORMS = [
     brandSolid: '#1877F2',
     url: (u) => `https://facebook.com/${u}`,
     editBioUrl: 'https://www.facebook.com/profile/',
+    // Where the member can reach their OWN profile to copy its link. Facebook
+    // is the one network with no username most people know: a profile link is
+    // the only address it has, so this is the page the "paste your link" hint
+    // sends them to.
+    ownProfileUrl: 'https://www.facebook.com/me',
     bioHintKey: 'sl_bio_hint_fb',
   },
   {
@@ -55,13 +61,16 @@ const INSTAGRAM_CONNECTOR_ID = '6a461cba44174744ca6f4c1c';
  * Used by both the Profile (SocialLinksSection) and the Home feed banner,
  * so the user can start connecting from anywhere without navigating.
  */
-export default function SocialConnectSheet({ user, onClose }) {
+export default function SocialConnectSheet({ user, onClose, initialPlatform = null }) {
   const queryClient = useQueryClient();
   const { refreshUser } = useAuth();
   const { t, isRTL } = useLanguage();
 
-  const [step, setStep] = useState('choose'); // 'choose' | 'username' | 'code' | 'oauth'
-  const [selected, setSelected] = useState(null);
+  // Opening the sheet FOR a specific network skips the picker: that is how a
+  // member repairs a connection whose link could not be resolved, without being
+  // asked to choose the network they just tapped.
+  const [step, setStep] = useState(initialPlatform ? 'username' : 'choose'); // 'choose' | 'username' | 'code' | 'oauth'
+  const [selected, setSelected] = useState(initialPlatform || null);
   const [usernameInput, setUsernameInput] = useState('');
   const [code, setCode] = useState('');
   const [verified, setVerified] = useState(false);
@@ -81,6 +90,10 @@ export default function SocialConnectSheet({ user, onClose }) {
   const pollRef = useRef(null);
 
   const p = PLATFORMS.find(pl => pl.key === selected);
+  // A name or an email is not an address on any of these networks, so it can
+  // never become a profile link. Said on the spot, while the field is being
+  // filled, instead of after a scan that was always going to fail.
+  const inputUnresolvable = !!selected && !!usernameInput.trim() && !hasProfileAddress(selected, usernameInput);
   const existingUsername = selected ? user?.[`${selected}_username`] : null;
   const existingCode = selected ? user?.[`${selected}_verify_code`] : null;
 
@@ -287,7 +300,7 @@ export default function SocialConnectSheet({ user, onClose }) {
   }, []);
 
   const handleGenerateCode = async () => {
-    if (!usernameInput.trim()) return;
+    if (!usernameInput.trim() || inputUnresolvable) return;
     const res = await handleConnect(selected, usernameInput);
     if (res?.code) {
       setCode(res.code);
@@ -449,10 +462,32 @@ export default function SocialConnectSheet({ user, onClose }) {
                 <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 4 }}>
                   {t('sl_username_hint')}
                 </div>
+
+                {/* ── A NAME CANNOT BECOME A LINK ──────────────────────────
+                    Said HERE, the moment the value cannot be a profile
+                    address, and not after the scan that would always fail.
+                    This is the whole fix for "I connected Facebook but the
+                    link opens nothing": the field used to accept a display
+                    name silently, store it, and every later tap went to
+                    Facebook's search for that name instead of the person. */}
+                {inputUnresolvable && (
+                  <div style={{ marginTop: 8, padding: '10px 12px', background: 'var(--color-warning-bg)', border: '1px solid var(--color-warning-border)', borderRadius: 10 }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: '#92400e', lineHeight: 1.5 }}>
+                      זה נראה כמו שם ולא כמו קישור לפרופיל. {p.label} לא מאפשרת כתובת פרופיל לפי שם — בלי הקישור אי אפשר לפתוח את הפרופיל שלך.
+                    </div>
+                    <div style={{ fontSize: 11.5, color: '#b45309', marginTop: 4, lineHeight: 1.5 }}>
+                      פתח את הפרופיל שלך, לחץ על ⋯ ← "העתק קישור", והדבק אותו כאן.
+                    </div>
+                    <a href={p.ownProfileUrl || p.editBioUrl} target="_blank" rel="noreferrer"
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: 4, marginTop: 8, fontSize: 12, fontWeight: 800, color: 'var(--brand-primary)', textDecoration: 'none' }}>
+                      פתח את הפרופיל שלי <ExternalLink size={12} />
+                    </a>
+                  </div>
+                )}
               </div>
 
-              <button onClick={handleGenerateCode} disabled={!usernameInput.trim() || loading}
-                style={{ width: '100%', height: 48, borderRadius: 12, background: usernameInput.trim() ? p.brandSolid : 'var(--surface-3)', color: 'white', border: 'none', fontWeight: 700, fontSize: 14, cursor: usernameInput.trim() ? 'pointer' : 'not-allowed', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+              <button onClick={handleGenerateCode} disabled={!usernameInput.trim() || inputUnresolvable || loading}
+                style={{ width: '100%', height: 48, borderRadius: 12, background: (usernameInput.trim() && !inputUnresolvable) ? p.brandSolid : 'var(--surface-3)', color: 'white', border: 'none', fontWeight: 700, fontSize: 14, cursor: (usernameInput.trim() && !inputUnresolvable) ? 'pointer' : 'not-allowed', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
                 {loading ? <Loader2 size={18} className="animate-spin" /> : <ArrowRight size={18} style={backIconStyle} />}
                 {t('sl_continue')}
               </button>

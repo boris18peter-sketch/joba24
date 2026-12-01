@@ -3,14 +3,14 @@ import { createPortal } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import {
-  Loader2, X, ShieldCheck, Link2, Unlink,
+  Loader2, X, ShieldCheck, Link2, Unlink, AlertCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import GoldBadge from '@/components/GoldBadge';
 import HomeCtaBanner from '@/components/HomeCtaBanner';
 import SocialConnectSheet, { PLATFORMS } from '@/components/SocialConnectSheet';
 import { isUserVerified } from '@/lib/utils';
-import { displaySocialHandle } from '@/lib/socialProfileUrl';
+import { displaySocialHandle, hasProfileAddress } from '@/lib/socialProfileUrl';
 import { useAuth } from '@/lib/AuthContext';
 import { useLanguage } from '@/lib/LanguageContext';
 
@@ -25,6 +25,9 @@ export default function SocialLinksSection({ user }) {
   const { t, isRTL } = useLanguage();
   const [showConnect, setShowConnect] = useState(false);
   const [showManage, setShowManage] = useState(false);
+  // Which network the member is repairing (a connection whose stored value is
+  // a name, not a profile link). Opens the connect sheet straight on it.
+  const [fixPlatform, setFixPlatform] = useState(null);
   const [loading, setLoading] = useState(false);
   const [confirmDisconnect, setConfirmDisconnect] = useState(null);
 
@@ -132,7 +135,19 @@ export default function SocialLinksSection({ user }) {
                     </div>
                     <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-3)', marginTop: 1 }}>{p.label}</div>
                   </div>
-                  {isVerified ? (
+                  {/* ── A CONNECTION WITH NO PROFILE ADDRESS ─────────────────
+                      A stored display name or email cannot become a profile
+                      link, so this connection never opened the person. The
+                      member is the only one who can supply the link, and this
+                      is the one place they will look: one tap opens the sheet
+                      on this very network. Nothing is asked of anyone whose
+                      connection already resolves. */}
+                  {!hasProfileAddress(p.key, username) ? (
+                    <button onClick={() => setFixPlatform(p.key)}
+                      style={{ display: 'flex', alignItems: 'center', gap: 3, background: 'var(--color-warning-bg)', border: '1px solid var(--color-warning-border)', color: '#92400e', fontSize: 10, fontWeight: 800, padding: '3px 8px', borderRadius: 99, flexShrink: 0, cursor: 'pointer' }}>
+                      <AlertCircle size={11} color="#d97706" /> השלם קישור
+                    </button>
+                  ) : isVerified ? (
                     <span style={{ display: 'flex', alignItems: 'center', gap: 3, background: '#fffbeb', border: '1px solid #fde68a', color: '#d97706', fontSize: 10, fontWeight: 800, padding: '3px 8px', borderRadius: 99, flexShrink: 0 }}>
                       <ShieldCheck size={11} color="#d97706" /> {t('pp_verified')}
                     </span>
@@ -165,8 +180,12 @@ export default function SocialLinksSection({ user }) {
         </div>
       </div>
 
-      {showConnect && createPortal(
-        <SocialConnectSheet user={user} onClose={() => setShowConnect(false)} />,
+      {(showConnect || fixPlatform) && createPortal(
+        <SocialConnectSheet
+          user={user}
+          initialPlatform={fixPlatform || undefined}
+          onClose={() => { setShowConnect(false); setFixPlatform(null); }}
+        />,
         document.body
       )}
 
