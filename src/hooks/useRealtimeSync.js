@@ -144,14 +144,28 @@ export default function useRealtimeSync({
         queryClient.invalidateQueries({ queryKey: ['me'] });
       }
 
-      // ── A TASK PUBLISHED BY SOMEONE ELSE ───────────────────────────────────
-      // The feed is fed by its own query, and nothing above ever touched it: a
-      // new offer therefore appeared only when that query's own slow poll came
-      // round, which is the "the feed just doesn't update" a publisher or a
-      // worker sees. The event is the signal; the query is the source of truth,
-      // so it is refreshed rather than patched by hand.
-      if (event.type === 'create' && t_data.status === 'OPEN') {
-        queryClient.invalidateQueries({ queryKey: ['allTasks'] });
+      // ── THE MARKETPLACE FEED, MOVED BY THE EVENT ITSELF ────────────────────
+      // The feed's list was never touched by a realtime event at all, so a task
+      // being taken, cancelled, repriced or boosted showed up only when that
+      // list's own minute-long poll came round — the "everything syncs slowly"
+      // a user sees while the rest of the app is already live. Updates and
+      // deletions are applied to the cache directly; a NEW task is re-read
+      // instead of inserted, because the feed is filtered (city, category,
+      // brand) and only the query knows which offers belong in it.
+      if (event.type === 'create') {
+        if (t_data.status === 'OPEN') queryClient.invalidateQueries({ queryKey: ['allTasks'] });
+      } else {
+        queryClient.setQueryData(['allTasks'], (old) => {
+          if (!Array.isArray(old)) return old;
+          if (event.type === 'delete') return old.filter((x) => x.id !== event.id);
+          if (event.type !== 'update') return old;
+          if (!old.some((x) => x.id === event.id)) return old;
+          // A task that is no longer open is no longer an offer.
+          if (cleanPatch.status && cleanPatch.status !== 'OPEN') {
+            return old.filter((x) => x.id !== event.id);
+          }
+          return old.map((x) => (x.id === event.id ? { ...x, ...cleanPatch } : x));
+        });
       }
 
       // activeWorkerTask — synced across all pages via shared cache

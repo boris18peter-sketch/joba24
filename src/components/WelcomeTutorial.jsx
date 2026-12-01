@@ -144,6 +144,17 @@ export default function WelcomeTutorial() {
     // "seen" flag stays per track, so finishing the worker tour does not silence
     // the publisher one.
     if (localStorage.getItem(STORAGE_KEY(track))) return;
+    // ── SOMEONE WHO HAS ALREADY PUBLISHED DOES NOT NEED THE TOUR ────────────
+    // The tour introduces the app: it points at the publish button, the bonus
+    // pill and the profile banner. A member who has just published a task has
+    // already used the one control it explains — and the tour was opening on top
+    // of the confirmation for the task they had posted a moment earlier.
+    // Publishing is exactly what sets this flag (see FirstTaskPublishedFlow), so
+    // it is the reliable "has published" signal on the user record.
+    if (me?.first_task_intro_seen) {
+      try { localStorage.setItem(STORAGE_KEY(track), '1'); } catch { /* private mode */ }
+      return;
+    }
     // Only the steps that belong to the track this person chose. With no track
     // saved the full list is kept, exactly as before.
     const candidates = buildSteps({ isAuthenticated, balance })
@@ -186,7 +197,7 @@ export default function WelcomeTutorial() {
     timer = setTimeout(detect, 600);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAuthenticated, balance, pathname]);
+  }, [isAuthenticated, balance, pathname, me?.first_task_intro_seen]);
 
   const currentStep = steps[stepIdx];
 
