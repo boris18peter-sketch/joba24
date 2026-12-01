@@ -621,6 +621,10 @@ export default async function(req) {
         [usernameField]: '',
         [verifiedField]: false,
         [codeField]: '',
+        // The verification DATE belongs to the connection as much as the link
+        // does. Leaving it behind meant a disconnected account still carried a
+        // timestamp of a connection that no longer existed.
+        [`${platform}_verified_at`]: '',
       });
       return Response.json({ success: true });
     }

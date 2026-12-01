@@ -34,6 +34,12 @@ import { secrets } from 'base44:runtime';
 const REDIRECT_URI = 'https://joba24.com/functions/facebookLogin';
 const APP_URL = 'https://joba24.com';
 const GRAPH = 'https://graph.facebook.com/v19.0';
+// The consent dialog is served by the WEB host, not the Graph host.
+// `graph.facebook.com/v19.0/dialog/oauth` returns a 400 GraphMethodException
+// ("Object with ID 'dialog' does not exist") — verified live on 2026-12-01 —
+// so every "connect Facebook" tap landed on a JSON error page instead of the
+// Facebook login. The web host serves the same dialog and returns 200.
+const OAUTH_DIALOG = 'https://www.facebook.com/v19.0/dialog/oauth';
 const STATE_TTL_MS = 15 * 60 * 1000;
 
 function toB64Url(buffer: ArrayBuffer): string {
@@ -69,19 +75,29 @@ async function makeState(userId: string, mode: string, secret: string): Promise<
   return `${encoded}.${await sign(secret, payload)}`;
 }
 
-/** The user id and return mode inside a state token, or null when forged/expired. */
-async function readState(
-  state: string,
-  secret: string,
-): Promise<{ userId: string; mode: string } | null> {
+/**
+ * The user id and return mode inside a state token.
+ *
+ * `error` distinguishes the two ways this can fail, because they are NOT the
+ * same thing to the person on the other end: `invalid` is a forged or mangled
+ * token, while `expired` means the round trip took longer than the 15 minutes
+ * the token lives for — usually because they had to recover a Facebook password
+ * first. Saying which one it was, and giving them a way straight back, is the
+ * difference between "it just doesn't work" and "try once more".
+ */
+type StateResult =
+  | { ok: true; userId: string; mode: 'app' | 'popup' }
+  | { ok: false; error: 'invalid' | 'expired' };
+
+async function readState(state: string, secret: string): Promise<StateResult> {
   const [encoded, signature] = String(state || '').split('.');
-  if (!encoded || !signature) return null;
+  if (!encoded || !signature) return { ok: false, error: 'invalid' };
   const payload = new TextDecoder().decode(fromB64Url(encoded));
-  if ((await sign(secret, payload)) !== signature) return null;
+  if ((await sign(secret, payload)) !== signature) return { ok: false, error: 'invalid' };
   const [userId, mode, issuedAt] = payload.split('.');
-  if (!userId || !issuedAt) return null;
-  if (Date.now() - Number(issuedAt) > STATE_TTL_MS) return null;
-  return { userId, mode: mode === 'app' ? 'app' : 'popup' };
+  if (!userId || !issuedAt) return { ok: false, error: 'invalid' };
+  if (Date.now() - Number(issuedAt) > STATE_TTL_MS) return { ok: false, error: 'expired' };
+  return { ok: true, userId, mode: mode === 'app' ? 'app' : 'popup' };
 }
 
 /**
@@ -95,9 +111,12 @@ async function readState(
  */
 function resultPage(ok: boolean, mode: string, reason: string): Response {
   const title = ok ? 'החיבור עם Facebook הושלם' : 'החיבור לא הושלם';
+  const expired = reason === 'state_expired';
   const detail = ok
     ? 'אפשר לסגור את החלון ולחזור לאפליקציה'
-    : 'אפשר לסגור את החלון ולנסות שוב';
+    : expired
+      ? 'החיבור ארך יותר מרבע שעה ולכן פג תוקפו. חזרו לאפליקציה ונסו שוב.'
+      : 'אפשר לסגור את החלון ולנסות שוב';
   const target = ok
     ? `${APP_URL}/?facebook=ok`
     : `${APP_URL}/?facebook=error&reason=${encodeURIComponent(reason)}`;
@@ -116,7 +135,8 @@ function resultPage(ok: boolean, mode: string, reason: string): Response {
         <div style="text-align:center;padding:24px">
           <div style="width:64px;height:64px;border-radius:50%;margin:0 auto 16px;display:flex;align-items:center;justify-content:center;font-size:30px;background:${ok ? '#dcfce7' : '#fef3c7'}">${ok ? '✓' : '!'}</div>
           <p style="font-size:17px;font-weight:800;margin:0 0 6px">${title}</p>
-          <p style="font-size:13px;color:#4b6083;margin:0">${detail}</p>
+          <p style="font-size:13px;color:#4b6083;margin:0;max-width:260px;line-height:1.5">${detail}</p>
+          ${ok ? '' : `<a href="${APP_URL}/profile" style="display:inline-block;margin-top:18px;padding:11px 22px;border-radius:11px;background:#1e6fd2;color:#ffffff;font-size:14px;font-weight:800;text-decoration:none">חזרה לאפליקציה</a>`}
         </div>
         ${autoReturn}
       </body></html>`,
@@ -143,7 +163,9 @@ export default async function (req: Request): Promise<Response> {
     if (!code) return resultPage(false, 'popup', 'no_code');
 
     const state = await readState(url.searchParams.get('state') || '', appSecret);
-    if (!state) return resultPage(false, 'popup', 'state');
+    if (!state.ok) {
+      return resultPage(false, 'popup', state.error === 'expired' ? 'state_expired' : 'state');
+    }
 
     try {
       const tokenQuery = new URLSearchParams({
@@ -220,7 +242,7 @@ export default async function (req: Request): Promise<Response> {
         scope: 'public_profile',
         display: 'popup',
       });
-      return Response.json({ url: `${GRAPH}/dialog/oauth?${params}` });
+      return Response.json({ url: `${OAUTH_DIALOG}?${params}` });
     }
 
     return Response.json({ error: 'Unknown action' }, { status: 400 });
