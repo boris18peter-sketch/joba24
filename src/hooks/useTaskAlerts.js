@@ -33,6 +33,9 @@ const TERMINAL_STATUSES = ['COMPLETED', 'CANCELLED', 'EXPIRED'];
 // keeps showing the same next step afterwards.
 const departureSeenKey = (taskId) => `joba24_departure_seen_${taskId}`;
 const completionSeenKey = (taskId) => `joba24_completion_seen_${taskId}`;
+// One "someone applied" announcement per task per device, so the backfill below
+// can never repeat an applicant the live event already announced.
+const applicantSeenKey = (taskId) => `joba24_applicant_seen_${taskId}`;
 
 const seen = (key) => {
   try { return !!localStorage.getItem(key); } catch { return false; }
@@ -166,7 +169,33 @@ export default function useTaskAlerts(meId) {
       } catch { /* ignore */ }
     };
 
-    const seek = () => { seekApproved(); seekCompletion(); };
+    // ── AN APPLICATION THAT ARRIVED WHILE THE APP WAS AWAY ──────────────────
+    // The applicant popup depended entirely on a live event. A publisher whose
+    // phone was asleep, or who simply had the app closed when the candidate
+    // applied, was never told — the alert was raised once, into a socket nobody
+    // was listening to, and lost. This backfills the announcement from the
+    // records: the newest pending application on each of my open tasks, once
+    // per task, on open and on every return to the app.
+    const seekNewApplicants = async () => {
+      try {
+        const tasks = await base44.entities.Task.filter({ client_id: meId, status: 'OPEN' }, '-created_date', 20);
+        if (stopped) return;
+        for (const task of tasks || []) {
+          if (seen(applicantSeenKey(task.id))) continue;
+          const apps = await base44.entities.TaskApplication.filter(
+            { task_id: task.id, status: 'pending' }, '-created_date', 5
+          );
+          if (stopped) return;
+          const application = (apps || []).find((a) => a.worker_id && a.worker_id !== meId);
+          if (!application) continue;
+          markSeen(applicantSeenKey(task.id));
+          taskAlertStore.raise('new_applicant', { task, application });
+          return;
+        }
+      } catch { /* a missed nudge is never worth breaking the app for */ }
+    };
+
+    const seek = () => { seekApproved(); seekCompletion(); seekNewApplicants(); };
     seek();
 
     // ── AND WHENEVER THE VISITOR COMES BACK ─────────────────────────────────
@@ -235,12 +264,22 @@ export default function useTaskAlerts(meId) {
         if (!claim(key)) return;
         try {
           const task = await base44.entities.Task.get(patch.task_id);
-          if (!task || task.client_id !== meId || task.status !== 'OPEN') return;
+          if (stopped) return;
+          if (!task || task.client_id !== meId || task.status !== 'OPEN') {
+            // Not ready (or not mine) — release the claim so the backfill above
+            // can still announce this application instead of it being lost.
+            raisedRef.current.delete(key);
+            return;
+          }
+          // The backfill must not announce the same applicant a second time.
+          markSeen(applicantSeenKey(task.id));
           taskAlertStore.raise('new_applicant', {
             task,
             application: { id: event.id, ...patch },
           });
-        } catch { /* ignore */ }
+        } catch {
+          raisedRef.current.delete(key);
+        }
       }
     });
 

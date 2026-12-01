@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useLocation } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import { setConsentBannerSuppressed } from '@/lib/consentBannerGate';
+import { isPopupBlocked } from '@/lib/popupGate';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles, ArrowLeft, X, Shield, UserCircle2, Plus, Coins, Send } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
@@ -163,7 +164,10 @@ export default function WelcomeTutorial() {
       // Wait while any overlay (popup/sheet/modal) is open — the tutorial must
       // never appear over a popup. Re-check until the screen is clear, then start.
       if (Date.now() - startedAt > MAX_WAIT) return;
-      if (isOverlayOpen()) { timer = setTimeout(detect, 350); return; }
+      // The gate is the app's own "something else is on screen" signal (a
+      // celebration, a bonus, the publish flow), which a plain overlay scan
+      // cannot see — the tour used to start on top of those.
+      if (isPopupBlocked() || isOverlayOpen()) { timer = setTimeout(detect, 350); return; }
       const found = candidates.filter(s => elementVisible(document.getElementById(s.id)));
       // ONE anchor is enough. Requiring two meant the tour silently never
       // appeared in exactly the case that matters most: a worker who had just

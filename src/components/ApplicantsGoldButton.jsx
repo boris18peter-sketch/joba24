@@ -20,7 +20,7 @@ import { useLanguage } from '@/lib/LanguageContext';
  * `inert` renders exactly the same control with no handler and out of the tab
  * order, for the illustration only.
  */
-export default function ApplicantsGoldButton({ count = 0, onClick, scanning = null, inert = false, fullWidth = false }) {
+export default function ApplicantsGoldButton({ count = 0, onClick, scanning = null, inert = false, fullWidth = false, hideCount = false }) {
   const { t } = useLanguage();
   const hasApplicants = count > 0;
 
@@ -53,7 +53,7 @@ export default function ApplicantsGoldButton({ count = 0, onClick, scanning = nu
       {hasApplicants ? (
         <>
           <Users size={16} strokeWidth={2.2} />
-          {count} {t('applications')} · {t('click_to_view_approve')}
+          {hideCount ? t('applications') : `${count} ${t('applications')} · ${t('click_to_view_approve')}`}
         </>
       ) : scanning}
     </button>

@@ -24,10 +24,16 @@ export default function ScheduleUpcomingCard() {
   const horizonHours = windows.upcoming_visibility_hours;
   const now = useScheduleClock(tasks, windows);
 
-  const upcoming = useMemo(
-    () => upcomingEntries(buildScheduleEntries(tasks, meId, now), now, scheduleWindows(settings)),
-    [tasks, meId, now, horizonHours]
-  );
+  const upcoming = useMemo(() => {
+    const entries = upcomingEntries(buildScheduleEntries(tasks, meId, now), now, scheduleWindows(settings));
+    // ── A LISTING NOBODY HAS TAKEN IS NOT A JOB IN ANYONE'S DIARY ────────────
+    // A task the user had just published appeared here the moment it was
+    // created, so the feed opened with their own fresh listing at the top under
+    // a calendar icon — which read as the schedule having swallowed it. An open
+    // task with no worker assigned is an offer, not a planned job, so it waits
+    // until someone is actually coming.
+    return entries.filter((e) => !(e.role === 'client' && e.task?.status === 'OPEN'));
+  }, [tasks, meId, now, horizonHours]);
 
   if (!upcoming.length) return null;
 

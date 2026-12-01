@@ -668,6 +668,31 @@ export default function Layout() {
     if (location.pathname === '/chats') setUnreadMessages(0);
   }, [location.pathname]);
 
+  // ── THE BADGE HAS TO BE TRUE WHEN THE APP OPENS ───────────────────────────
+  // It was only ever INCREMENTED by a live event, so it started at zero on every
+  // launch and showed nothing until the next message happened to arrive — the
+  // "updates don't work" a returning user sees. The count is seeded from the
+  // records on open and on every return to the app, so it reflects reality
+  // rather than this session.
+  useEffect(() => {
+    if (!isAuthenticated || !me?.id) return undefined;
+    let alive = true;
+    const seed = async () => {
+      const unread = await base44.entities.ChatMessage.filter(
+        { recipient_id: me.id, read: false }, '-created_date', 50
+      ).catch(() => null);
+      if (!alive || !Array.isArray(unread)) return;
+      if (location.pathname !== '/chats') setUnreadMessages(unread.length);
+    };
+    seed();
+    const onWake = () => { if (document.visibilityState === 'visible') seed(); };
+    document.addEventListener('visibilitychange', onWake);
+    return () => {
+      alive = false;
+      document.removeEventListener('visibilitychange', onWake);
+    };
+  }, [isAuthenticated, me?.id, location.pathname]);
+
   // Boost overlay — rendered at Layout level so it survives TaskDetailSheet unmount
   useEffect(() => {
     const handler = (e) => setBoostOverlayData(e.detail);

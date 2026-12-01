@@ -11,6 +11,7 @@ import { useAuth } from '@/lib/AuthContext';
 import { base44 } from '@/api/base44Client';
 import { onFirstTaskFlow } from '@/lib/firstTaskFlow';
 import { clearAppOffer } from '@/lib/appOffer';
+import { setPopupBlock } from '@/lib/popupGate';
 
 /**
  * FirstTaskPublishedFlow — ONE window, two steps, no close-and-reopen.
@@ -45,6 +46,16 @@ export default function FirstTaskPublishedFlow() {
     setStep(1);
     setOpen(true);
   }), [user?.first_task_intro_seen]);
+
+  // ── IT OWNS THE SCREEN WHILE IT IS OPEN ───────────────────────────────────
+  // The bonus celebration and the tour both read this gate, so publishing can no
+  // longer be interrupted by a credit popup or a walkthrough opening on top of
+  // the confirmation the publisher is in the middle of reading.
+  useEffect(() => {
+    if (!open) return undefined;
+    setPopupBlock('publish_flow', true);
+    return () => setPopupBlock('publish_flow', false);
+  }, [open]);
 
   // Persisted on the user, never in localStorage — this is the "once per person"
   // half of the flow, and it is deliberately independent of the download step.
@@ -123,7 +134,10 @@ export default function FirstTaskPublishedFlow() {
                   border: '1px solid var(--border-1)',
                   marginBottom: 18,
                 }}>
-                  <ApplicantsGoldButton count={3} inert />
+                  {/* The illustration shows the SHAPE of the control, never a
+                      number: a count here read as "you already have 3
+                      applicants" on a task that had just been published. */}
+                  <ApplicantsGoldButton count={3} inert hideCount />
                   <span style={{ fontSize: 12, lineHeight: 1.5, color: 'var(--text-3)', fontWeight: 600, textAlign: 'center' }}>
                     {t('ftp_hint')}
                   </span>

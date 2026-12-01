@@ -144,6 +144,16 @@ export default function useRealtimeSync({
         queryClient.invalidateQueries({ queryKey: ['me'] });
       }
 
+      // ── A TASK PUBLISHED BY SOMEONE ELSE ───────────────────────────────────
+      // The feed is fed by its own query, and nothing above ever touched it: a
+      // new offer therefore appeared only when that query's own slow poll came
+      // round, which is the "the feed just doesn't update" a publisher or a
+      // worker sees. The event is the signal; the query is the source of truth,
+      // so it is refreshed rather than patched by hand.
+      if (event.type === 'create' && t_data.status === 'OPEN') {
+        queryClient.invalidateQueries({ queryKey: ['allTasks'] });
+      }
+
       // activeWorkerTask — synced across all pages via shared cache
       queryClient.setQueryData(['activeWorkerTask', me.id], (old) => {
         if (event.type === 'delete') return old?.id === event.id ? null : old;

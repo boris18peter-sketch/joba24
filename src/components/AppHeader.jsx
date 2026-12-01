@@ -47,10 +47,20 @@ export default function AppHeader({ onOpenMenu }) {
     prevPath.current = location.pathname;
   }, [location.pathname]);
 
+  // ── THE HEADER'S NUMBERS KEEP THEMSELVES TRUE ─────────────────────────────
+  // This query is the ONE source for the balance pill, the profile and every
+  // gate that asks "is this user verified". It was refetched only when something
+  // else happened to invalidate it, so a realtime event that never arrived (a
+  // backgrounded app, a dropped socket) left the bar showing yesterday's number
+  // until a reload. A quiet refresh on an interval and on focus makes the bar
+  // correct on its own, and it is the same shared cache every screen reads.
   const { data: me } = useQuery({
     queryKey: ['me'],
     queryFn: () => base44.auth.me(),
     enabled: isAuthenticated,
+    staleTime: 20000,
+    refetchInterval: 30000,
+    refetchOnWindowFocus: true,
   });
 
   // Pending applications → the locked (committed) jobas balance. Shared definition
