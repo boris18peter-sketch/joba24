@@ -260,12 +260,27 @@ export default async function (req: Request): Promise<Response> {
         );
       }
       const state = await makeState(user.id, mode === 'app' ? 'app' : 'popup', appSecret);
+      // ── `user_link` IS REQUESTED FOR THE TEST ACCOUNT ONLY, FOR NOW ─────────
+      // Meta will not approve the permission until it has seen one successful
+      // API call made WITH it, and the call can only carry it if the token was
+      // granted it. But asking every member for a permission that is not yet
+      // approved makes Facebook refuse the whole dialog ("Invalid Scopes") and
+      // the login breaks for everyone. So the scope is widened for the accounts
+      // running the test, and everyone else keeps the approved scope.
+      //
+      // The moment the review is approved: drop this list and request
+      // 'public_profile,user_link' for everybody. Nothing else has to change —
+      // the callback already reads and stores `link`.
+      const USER_LINK_TEST_EMAILS = ['boris18peter@gmail.com'];
+      const scope = USER_LINK_TEST_EMAILS.includes(String(user.email || '').toLowerCase())
+        ? 'public_profile,user_link'
+        : 'public_profile';
       const params = new URLSearchParams({
         client_id: appId,
         redirect_uri: REDIRECT_URI,
         state,
         response_type: 'code',
-        scope: 'public_profile',
+        scope,
         display: 'popup',
       });
       return Response.json({ url: `${OAUTH_DIALOG}?${params}` });
