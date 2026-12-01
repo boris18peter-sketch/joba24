@@ -72,9 +72,7 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
   // Opening FOR a network skips the picker. Facebook opens on the authorization
   // step, because authorizing is now the whole flow — the name field is only the
   // manual fallback.
-  const [step, setStep] = useState(
-    initialPlatform ? (initialPlatform === 'facebook' ? 'oauth' : 'username') : 'choose',
-  );
+  const [step, setStep] = useState(initialPlatform ? 'username' : 'choose');
   const [selected, setSelected] = useState(initialPlatform || null);
   const [usernameInput, setUsernameInput] = useState('');
   const [code, setCode] = useState('');
@@ -184,24 +182,29 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
     const c = user?.[`${key}_verify_code`];
     const isVerified = user?.[`${key}_verified`];
 
-    // Instagram AND Facebook connect by AUTHORIZING, not by typing: the network
-    // itself returns the real profile, so there is no name to guess, no code to
-    // paste into a bio and nothing for an admin to approve by hand.
-    if (key === 'instagram' || key === 'facebook') {
+    // ── FACEBOOK: ONE PATH, THE SAME FOR EVERYONE ────────────────────────────
+    // Pasting the profile address IS the connection. No OAuth round trip, no
+    // code in a bio, no scan that can fail and no approval in between: the
+    // member copies the link from their own profile and confirms it here.
+    if (key === 'facebook') {
+      setUsernameInput(u || '');
+      setVerified(Boolean(isVerified && u));
+      setStep(isVerified && u ? 'code' : 'username');
+      return;
+    }
+
+    // Instagram connects by AUTHORIZING: the network itself returns the real
+    // profile, so there is no name to guess and nothing for an admin to approve.
+    if (key === 'instagram') {
       if (isVerified && u) {
         setUsernameInput(u);
         setVerified(true);
         setStep('code');
       } else if (isVerified) {
-        // Already verified: show the success screen (which offers the optional
-        // link) instead of asking for consent a second time.
         setVerified(true);
         setStep('code');
       } else {
         setStep('oauth');
-        // Coming back from a redirect (blocked popup, or a connection finished in
-        // the system browser) must not ask for the same consent again. This probe
-        // is silent: "not connected" is the normal answer and shows no error.
         completeOAuth({ silent: true });
       }
       return;
@@ -331,15 +334,6 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
     if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
   }, []);
 
-  // Opened straight onto Facebook (the "complete your link" chip on the profile):
-  // ask the server whether a connection already exists, so a member who has just
-  // authorized does not land on a button asking them to authorize again.
-  useEffect(() => {
-    if (initialPlatform === 'facebook') void completeOAuth({ silent: true });
-    // Runs once for the platform the sheet was opened on.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   // ── Save the profile link on an account that is ALREADY verified ──────────
   // Facebook Login proves the member owns a Facebook account but never returns
   // the profile address (the id it returns is app-scoped and opens nothing), so
@@ -354,8 +348,11 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
       });
       if (res.data?.error) { toast.error(res.data.error); return; }
       await refresh();
+      // Facebook has no separate step: a confirmed link IS the connection, so
+      // the badge is granted right here.
+      setVerified(true);
       setStep('code');
-      toast.success('הקישור נשמר');
+      toast.success(selected === 'facebook' ? 'הפרופיל אומת' : 'הקישור נשמר');
     } catch (e) {
       toast.error('שמירת הקישור נכשלה. נסה שוב.');
     } finally {
@@ -542,21 +539,37 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
                   type="text"
                   value={usernameInput}
                   onChange={e => setUsernameInput(e.target.value)}
-                  onKeyDown={e => { if (e.key === 'Enter') (verified ? handleSaveLink() : handleGenerateCode()); }}
+                  onKeyDown={e => { if (e.key === 'Enter') (p.key === 'facebook' || verified ? handleSaveLink() : handleGenerateCode()); }}
                   placeholder={p.key === 'facebook' ? 'https://www.facebook.com/...' : t('sl_username_placeholder')}
                   dir="ltr"
                   autoFocus
                   style={{ width: '100%', height: 48, borderRadius: 12, border: '1.5px solid var(--border-1)', background: 'var(--surface-2)', color: 'var(--text-1)', padding: '0 14px', fontSize: 15, outline: 'none', boxSizing: 'border-box' }}
                 />
-                <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 4, lineHeight: 1.5 }}>
-                  {p.key === 'facebook'
-                    // Facebook has no username most people know: its address IS a
-                    // profile link. Asking for "a username" sent them to a field
-                    // they could not fill, so the field asks for the link and
-                    // says where to find it.
-                    ? 'הקישור נמצא בפרופיל שלך: לחץ על ⋯ ואז "העתק קישור", והדבק אותו כאן.'
-                    : t('sl_username_hint')}
-                </div>
+                {p.key === 'facebook' ? (
+                  <div style={{ marginTop: 10, background: 'var(--surface-3)', border: '1px solid var(--border-1)', borderRadius: 12, padding: '12px 14px' }}>
+                    <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text-1)', marginBottom: 8 }}>
+                      איך מעתיקים את הקישור
+                    </div>
+                    {[
+                      'פתח את הפרופיל שלך בפייסבוק',
+                      'לחץ על ⋯ (או "עוד") ובחר "העתק קישור לפרופיל"',
+                      'חזור לכאן, הדבק את הקישור ולחץ "אשר קישור"',
+                    ].map((line, i) => (
+                      <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginBottom: i < 2 ? 6 : 0 }}>
+                        <span style={{ width: 18, height: 18, borderRadius: '50%', background: 'var(--brand-primary)', color: 'white', fontSize: 10.5, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: 1 }}>{i + 1}</span>
+                        <span style={{ fontSize: 12, color: 'var(--text-2)', lineHeight: 1.5 }}>{line}</span>
+                      </div>
+                    ))}
+                    <a href={p.ownProfileUrl} target="_blank" rel="noreferrer"
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: 4, marginTop: 10, fontSize: 12, fontWeight: 800, color: 'var(--brand-primary)', textDecoration: 'none' }}>
+                      פתח את הפרופיל שלי <ExternalLink size={12} />
+                    </a>
+                  </div>
+                ) : (
+                  <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 4 }}>
+                    {t('sl_username_hint')}
+                  </div>
+                )}
 
                 {/* ── A NAME CANNOT BECOME A LINK ──────────────────────────
                     Said HERE, the moment the value cannot be a profile
@@ -581,10 +594,10 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
                 )}
               </div>
 
-              <button onClick={verified ? handleSaveLink : handleGenerateCode} disabled={!usernameInput.trim() || inputUnresolvable || loading}
+              <button onClick={p.key === 'facebook' || verified ? handleSaveLink : handleGenerateCode} disabled={!usernameInput.trim() || inputUnresolvable || loading}
                 style={{ width: '100%', height: 48, borderRadius: 12, background: (usernameInput.trim() && !inputUnresolvable) ? p.brandSolid : 'var(--surface-3)', color: 'white', border: 'none', fontWeight: 700, fontSize: 14, cursor: (usernameInput.trim() && !inputUnresolvable) ? 'pointer' : 'not-allowed', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
                 {loading ? <Loader2 size={18} className="animate-spin" /> : <ArrowRight size={18} style={backIconStyle} />}
-                {verified ? 'שמור קישור' : t('sl_continue')}
+                {p.key === 'facebook' ? 'אשר קישור' : verified ? 'שמור קישור' : t('sl_continue')}
               </button>
             </div>
           )}
@@ -667,10 +680,12 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-1)' }}>{p.label}</div>
                   {(existingUsername || usernameInput) && (
-                    <div style={{ fontSize: 11, color: 'var(--text-3)' }}>@{existingUsername || usernameInput}</div>
+                    <div style={{ fontSize: 11, color: 'var(--text-3)' }}>
+                      {/^https?:\/\//i.test(existingUsername || usernameInput) ? 'מחובר' : `@${existingUsername || usernameInput}`}
+                    </div>
                   )}
                 </div>
-                <button onClick={() => { setStep(verified ? 'username' : (selected === 'instagram' || selected === 'facebook' ? 'oauth' : 'username')); setVerified(false); setOauthError(''); }}
+                <button onClick={() => { setStep(verified ? 'username' : (selected === 'instagram' ? 'oauth' : 'username')); setVerified(false); setOauthError(''); }}
                   style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 4, background: 'var(--surface-3)', border: '1px solid var(--border-1)', borderRadius: 10, padding: '7px 12px', fontSize: 12, fontWeight: 700, color: 'var(--text-2)', cursor: 'pointer' }}>
                   <Edit3 size={13} /> {t('sl_edit')}
                 </button>

@@ -623,20 +623,38 @@ export default async function(req) {
     if (action === 'save_link') {
       const clean = normalizeUsername(platform, username);
       let link = '';
-      if (/^https?:\/\//i.test(clean)) {
-        // facebook.com/share/<token>, /people/<name>/<id>: the path IS the
-        // address, and the normaliser already rebuilt it canonically.
+      if (platform === 'facebook') {
+        if (/^https?:\/\//i.test(clean)) {
+          // facebook.com/share/<token>, /people/<name>/<id>: the path IS the
+          // address, and the normaliser already rebuilt it canonically.
+          link = clean;
+        } else if (/^\d{5,}$/.test(clean)) {
+          // A numeric profile has no username, so its address is profile.php.
+          link = `https://www.facebook.com/profile.php?id=${clean}`;
+        } else if (clean) {
+          // A vanity handle — the usual shape of a link copied in the app.
+          link = `https://www.facebook.com/${clean}`;
+        }
+      } else {
         link = clean;
-      } else if (/^\d{5,}$/.test(clean)) {
-        // A numeric Facebook profile has no username, so its address is the
-        // profile.php form. Storing the bare number would build
-        // facebook.com/<id>, which opens nothing.
-        link = `https://www.facebook.com/profile.php?id=${clean}`;
       }
       if (!link) {
-        return Response.json({ error: 'הדבק קישור לפרופיל (מתחיל ב-https://)' }, { status: 400 });
+        return Response.json({ error: 'הדבק קישור לפרופיל מהפרופיל שלך בפייסבוק' }, { status: 400 });
       }
-      await base44.asServiceRole.entities.User.update(user.id, { [usernameField]: link });
+      await base44.asServiceRole.entities.User.update(user.id, {
+        [usernameField]: link,
+        // ── THE LINK IS THE WHOLE CONNECTION NOW ─────────────────────────────
+        // No OAuth round trip and no code in a bio: the member pastes the
+        // address of their own profile and that is what grants the badge.
+        // One path, the same for everyone.
+        ...(platform === 'facebook'
+          ? {
+              facebook_verified: true,
+              facebook_verified_at: new Date().toISOString(),
+              facebook_verify_code: '',
+            }
+          : {}),
+      });
       return Response.json({ success: true, username: link });
     }
 
