@@ -182,17 +182,6 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
     const c = user?.[`${key}_verify_code`];
     const isVerified = user?.[`${key}_verified`];
 
-    // ── FACEBOOK: ONE PATH, THE SAME FOR EVERYONE ────────────────────────────
-    // Pasting the profile address IS the connection. No OAuth round trip, no
-    // code in a bio, no scan that can fail and no approval in between: the
-    // member copies the link from their own profile and confirms it here.
-    if (key === 'facebook') {
-      setUsernameInput(u || '');
-      setVerified(Boolean(isVerified && u));
-      setStep(isVerified && u ? 'code' : 'username');
-      return;
-    }
-
     // Instagram connects by AUTHORIZING: the network itself returns the real
     // profile, so there is no name to guess and nothing for an admin to approve.
     if (key === 'instagram') {
@@ -348,11 +337,8 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
       });
       if (res.data?.error) { toast.error(res.data.error); return; }
       await refresh();
-      // Facebook has no separate step: a confirmed link IS the connection, so
-      // the badge is granted right here.
-      setVerified(true);
       setStep('code');
-      toast.success(selected === 'facebook' ? 'הפרופיל אומת' : 'הקישור נשמר');
+      toast.success('הקישור נשמר');
     } catch (e) {
       toast.error('שמירת הקישור נכשלה. נסה שוב.');
     } finally {
@@ -539,7 +525,7 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
                   type="text"
                   value={usernameInput}
                   onChange={e => setUsernameInput(e.target.value)}
-                  onKeyDown={e => { if (e.key === 'Enter') (p.key === 'facebook' || verified ? handleSaveLink() : handleGenerateCode()); }}
+                  onKeyDown={e => { if (e.key === 'Enter') (verified ? handleSaveLink() : handleGenerateCode()); }}
                   placeholder={p.key === 'facebook' ? 'https://www.facebook.com/...' : t('sl_username_placeholder')}
                   dir="ltr"
                   autoFocus
@@ -553,7 +539,7 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
                     {[
                       'פתח את הפרופיל שלך בפייסבוק',
                       'לחץ על ⋯ (או "עוד") ובחר "העתק קישור לפרופיל"',
-                      'חזור לכאן, הדבק את הקישור ולחץ "אשר קישור"',
+                      'חזור לכאן והדבק את הקישור',
                     ].map((line, i) => (
                       <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginBottom: i < 2 ? 6 : 0 }}>
                         <span style={{ width: 18, height: 18, borderRadius: '50%', background: 'var(--brand-primary)', color: 'white', fontSize: 10.5, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: 1 }}>{i + 1}</span>
@@ -594,10 +580,10 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
                 )}
               </div>
 
-              <button onClick={p.key === 'facebook' || verified ? handleSaveLink : handleGenerateCode} disabled={!usernameInput.trim() || inputUnresolvable || loading}
+              <button onClick={verified ? handleSaveLink : handleGenerateCode} disabled={!usernameInput.trim() || inputUnresolvable || loading}
                 style={{ width: '100%', height: 48, borderRadius: 12, background: (usernameInput.trim() && !inputUnresolvable) ? p.brandSolid : 'var(--surface-3)', color: 'white', border: 'none', fontWeight: 700, fontSize: 14, cursor: (usernameInput.trim() && !inputUnresolvable) ? 'pointer' : 'not-allowed', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
                 {loading ? <Loader2 size={18} className="animate-spin" /> : <ArrowRight size={18} style={backIconStyle} />}
-                {p.key === 'facebook' ? 'אשר קישור' : verified ? 'שמור קישור' : t('sl_continue')}
+                {verified ? 'שמור קישור' : t('sl_continue')}
               </button>
             </div>
           )}

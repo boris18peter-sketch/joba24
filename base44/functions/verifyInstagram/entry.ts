@@ -162,9 +162,16 @@ async function checkBioFast(platform, username, code) {
     endpoints.push(`https://www.tiktok.com/@${username}?lang=en`);
     endpoints.push(`https://m.tiktok.com/@${username}`);
   } else if (platform === 'facebook') {
-    endpoints.push(`https://www.facebook.com/${username}/`);
-    endpoints.push(`https://m.facebook.com/${username}/`);
-    endpoints.push(`https://m.facebook.com/public/${username}`);
+    // The member pastes a LINK, and a share/people address has no username to
+    // append to a host — it IS the address. Scanning it as given is the only
+    // way a pasted link can be read.
+    if (/^https?:\/\//i.test(String(username || ''))) {
+      endpoints.push(String(username).replace(/\/+$/, ''));
+    } else {
+      endpoints.push(`https://www.facebook.com/${username}/`);
+      endpoints.push(`https://m.facebook.com/${username}/`);
+      endpoints.push(`https://m.facebook.com/public/${username}`);
+    }
   }
 
   for (const url of endpoints) {
@@ -341,12 +348,16 @@ const FB_AGENTS = [
 ];
 
 async function checkFacebookPublicBio(username, code) {
-  const urls = [
-    `https://www.facebook.com/${username}`,
-    `https://www.facebook.com/${username}/about`,
-    `https://m.facebook.com/${username}`,
-    `https://mbasic.facebook.com/${username}`,
-  ];
+  // Same rule as the endpoint list: a pasted LINK is fetched as given.
+  const given = String(username || '').replace(/\/+$/, '');
+  const urls = /^https?:\/\//i.test(given)
+    ? [given, `${given}/about`]
+    : [
+        `https://www.facebook.com/${username}`,
+        `https://www.facebook.com/${username}/about`,
+        `https://m.facebook.com/${username}`,
+        `https://mbasic.facebook.com/${username}`,
+      ];
 
   const probe = async (ua, url) => {
     try {
@@ -641,20 +652,7 @@ export default async function(req) {
       if (!link) {
         return Response.json({ error: 'הדבק קישור לפרופיל מהפרופיל שלך בפייסבוק' }, { status: 400 });
       }
-      await base44.asServiceRole.entities.User.update(user.id, {
-        [usernameField]: link,
-        // ── THE LINK IS THE WHOLE CONNECTION NOW ─────────────────────────────
-        // No OAuth round trip and no code in a bio: the member pastes the
-        // address of their own profile and that is what grants the badge.
-        // One path, the same for everyone.
-        ...(platform === 'facebook'
-          ? {
-              facebook_verified: true,
-              facebook_verified_at: new Date().toISOString(),
-              facebook_verify_code: '',
-            }
-          : {}),
-      });
+      await base44.asServiceRole.entities.User.update(user.id, { [usernameField]: link });
       return Response.json({ success: true, username: link });
     }
 
