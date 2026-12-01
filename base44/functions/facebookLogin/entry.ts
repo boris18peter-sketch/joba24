@@ -28,7 +28,10 @@ import { secrets } from 'base44:runtime';
  * the request can name a different user.
  */
 
-const REDIRECT_URI = 'https://joba24.base44.app/functions/facebookLogin';
+// The OFFICIAL domain, not the platform one: this exact string is what must be
+// registered in the Meta app, and Facebook compares it character for character.
+// It is served by the same function — verified reachable at this address.
+const REDIRECT_URI = 'https://joba24.com/functions/facebookLogin';
 const APP_URL = 'https://joba24.com';
 const GRAPH = 'https://graph.facebook.com/v19.0';
 const STATE_TTL_MS = 15 * 60 * 1000;
