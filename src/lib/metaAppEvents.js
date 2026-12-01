@@ -39,7 +39,19 @@ export const MetaEvents = {
 export async function trackMetaEvent(eventName, params = {}, valueToSum = null) {
   if (Capacitor.getPlatform() === 'web') return;
   try {
-    await MetaAppEventsNative.logEvent({ name: eventName, params, valueToSum });
+    // ── MONEY EVENTS NEED META'S OWN PARAMETER NAME ───────────────────────
+    // A purchase carrying a value but no currency is reported by Meta as an
+    // invalid price, and an ad set optimising on Purchase then has nothing to
+    // learn from. The generic analytics layer sends `currency` (the name every
+    // other provider uses), while Meta's SDK reads the reserved `fb_currency`:
+    // a parameter called `currency` is stored as a custom field and ignored.
+    //
+    // Normalising here fixes EVERY money event on both platforms at once,
+    // instead of each caller having to remember the reserved name.
+    const outgoing = params?.currency && !params.fb_currency
+      ? { ...params, fb_currency: params.currency }
+      : params;
+    await MetaAppEventsNative.logEvent({ name: eventName, params: outgoing, valueToSum });
   } catch {
     // Silent fail — events are non-critical, app must not break
   }
