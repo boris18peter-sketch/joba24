@@ -11,6 +11,8 @@ import { readCampaign } from '@/lib/analytics/campaign';
 import { useAuth } from '@/lib/AuthContext';
 import { useLanguage } from '@/lib/LanguageContext';
 import { useBrandIdentity } from '@/components/BrandIdentity';
+import { useQuery } from '@tanstack/react-query';
+import { queryClientInstance } from '@/lib/query-client';
 
 function ProviderButton({ icon, label, onClick, bg, color, border }) {
   return (
@@ -340,6 +342,21 @@ export default function LoginPromptModal({ onLogin, onClose, onGuest, type = 'ap
   const [pendingLoginUrl, setPendingLoginUrl] = useState(null);
   const { enterGuestMode } = useAuth();
   const { t, isRTL } = useLanguage();
+  // Guest entry is the admin's switch, not a fixture of the sheet: when it is
+  // off, the option does not exist anywhere it would be offered.
+  //
+  // The shared settings hook cannot be used HERE: AuthContext renders this modal
+  // above <QueryClientProvider>, so a plain useQuery would throw. Handing the
+  // query the app's own client makes it provider-free — and the query key is the
+  // one the hook already uses, so this reads the settings the app has already
+  // loaded instead of asking the server again.
+  const { data: jobaSettings } = useQuery({
+    queryKey: ['jobaSettings'],
+    queryFn: async () => (await base44.entities.JobaSettings.list('-updated_date', 1))[0] || null,
+    staleTime: 60000,
+    refetchOnWindowFocus: false,
+  }, queryClientInstance);
+  const guestEnabled = (jobaSettings?.guest_access_enabled ?? true) !== false;
 
   const handleGuest = () => {
     enterGuestMode();
@@ -610,7 +627,10 @@ export default function LoginPromptModal({ onLogin, onClose, onGuest, type = 'ap
                   text, a solid border in the app's own colour, and the same height
                   as every option above it. No icon, no dashed outline and no second
                   line of copy, so it reads as one of the choices rather than a
-                  footnote hanging off the bottom. */}
+                  footnote hanging off the bottom.
+                  Hidden entirely when the dashboard has switched guest access
+                  off — offering it there would only bounce the visitor back. */}
+              {guestEnabled && (
               <button
                 onClick={handleGuest}
                 style={{
@@ -628,6 +648,7 @@ export default function LoginPromptModal({ onLogin, onClose, onGuest, type = 'ap
               >
                 {t('continue_as_guest')}
               </button>
+              )}
             </>
           )}
         </div>

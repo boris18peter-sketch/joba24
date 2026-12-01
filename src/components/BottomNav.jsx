@@ -431,7 +431,14 @@ export default function BottomNav({ items, activePath, isRTL, onNavigate, onPrim
             >
               {/* The icons never move — only their colour and weight respond, so
                   the row is still while the bubble travels through it. */}
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              {/* ── THE BADGE BELONGS TO THE ICON, NOT TO THE TAB ──────────────
+                  The wrapper had no `position`, so the badge anchored to the
+                  whole tab and sat at its far edge: detached from the bubble,
+                  and a different distance away on every tab width. Relative
+                  here makes the icon itself the anchor, and the badge rides its
+                  top corner — the same corner on both sides of the app, because
+                  it is measured from the inline end. */}
+              <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <Icon
                   size={21}
                   color={lit ? 'var(--brand-nav-active, var(--brand-primary))' : 'var(--brand-nav-text, #9bb3d4)'}
@@ -439,7 +446,7 @@ export default function BottomNav({ items, activePath, isRTL, onNavigate, onPrim
                   style={{ transition: 'color 0.18s ease' }}
                 />
                 {badge > 0 && (
-                  <div style={{ position: 'absolute', top: -5, right: -10, background: '#dc2626', color: 'white', fontSize: 9, fontWeight: 900, minWidth: 17, height: 17, borderRadius: 9, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1.5px solid white', padding: '0 4px' }}>{badge}</div>
+                  <div style={{ position: 'absolute', top: -6, insetInlineEnd: -9, background: '#dc2626', color: 'white', fontSize: 9, fontWeight: 900, minWidth: 17, height: 17, borderRadius: 9, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1.5px solid white', padding: '0 4px', boxShadow: '0 1px 4px rgba(220,38,38,0.4)' }}>{badge}</div>
                 )}
               </div>
               <span style={{ fontSize: 9.5, color: lit ? 'var(--brand-nav-active, var(--brand-primary))' : 'var(--brand-nav-text, var(--text-3))', fontWeight: lit ? 700 : 500, transition: 'color 0.18s ease' }}>{label}</span>

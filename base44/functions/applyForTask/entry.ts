@@ -60,10 +60,35 @@ Deno.serve(async (req) => {
     // applying when the gate is active. The frontend gate (Layout.jsx) can be
     // bypassed via direct API calls or during the approvalStatus loading
     // window — this is the authoritative server-side check.
-    if (settings.pre_launch_gate_active !== false && userData?.role !== 'admin') {
-      if (!userData?.is_approved) {
-        return Response.json({ error: 'not_approved', message: 'המשתמש אינו מאושר עדיין' }, { status: 403 });
-      }
+    // ── THE SAME ADMISSION RULE THE APP ITSELF USES ─────────────────────────
+    // This read the raw `is_approved` flag for every account. The app admits on
+    // any explicit verdict — approved, admin, or released by the launch
+    // settings — and it also lets a PUBLISHER-journey account straight into the
+    // feed, which is where the apply button lives. So a member the app had just
+    // let in was refused here with `not_approved`, every single time, and no
+    // application was ever created. The gate exists to hold people who joined to
+    // TAKE work, so it is applied to exactly those accounts — the same test
+    // Layout uses to decide who sees the waiting page.
+    if (userData?.is_blocked === true) {
+      return Response.json({ error: 'blocked', message: 'החשבון חסום' }, { status: 403 });
+    }
+    const gateActive = settings.pre_launch_gate_active !== false;
+    const releaseAtMs = new Date(settings.pre_launch_release_at || '').getTime();
+    const releasedByLaunch = !gateActive && (
+      settings.pre_launch_release_mode === 'all' ||
+      (settings.pre_launch_release_mode === 'new_only' &&
+        Number.isFinite(releaseAtMs) &&
+        new Date(userData?.created_date || 0).getTime() >= releaseAtMs)
+    );
+    const admitted =
+      userData?.role === 'admin' ||
+      userData?.is_approved === true ||
+      releasedByLaunch ||
+      // Not on the professional journey: the app deliberately admits this
+      // account without approval, so applying is not a door this gate can hold.
+      userData?.signup_track !== 'worker';
+    if (gateActive && !admitted) {
+      return Response.json({ error: 'not_approved', message: 'המשתמש אינו מאושר עדיין' }, { status: 403 });
     }
 
     // Verification gate: if task requires verified workers, block unverified users

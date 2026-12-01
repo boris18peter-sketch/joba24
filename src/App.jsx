@@ -1,4 +1,5 @@
 import { Toaster } from "@/components/ui/toaster"
+import { Toaster as SonnerToaster } from "@/components/ui/sonner"
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
 import { BrowserRouter as Router, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
@@ -491,6 +492,15 @@ function App() {
               </TaskSheetProvider>
             </Router>
             <Toaster />
+            {/* ── THE MESSAGES THE APP ACTUALLY RAISES ────────────────────────
+                Every screen calls `toast()` from sonner — 58 files, including
+                the whole apply/approve/pay path. Sonner renders NOTHING until
+                its own <Toaster /> is mounted, and it never was: the shadcn one
+                that was mounted returns null. So a refused application, a saved
+                change, a failed charge all happened in complete silence, which
+                is exactly what "the button does nothing" looks like from the
+                outside. One mount makes every one of those messages visible. */}
+            <SonnerToaster position="top-center" richColors closeButton />
           </QueryClientProvider>
         </AuthProvider>
         </BrandGate>
