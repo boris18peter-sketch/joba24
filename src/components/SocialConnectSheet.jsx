@@ -193,11 +193,10 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
         setVerified(true);
         setStep('code');
       } else if (isVerified) {
-        // Verified but no profile link yet (Facebook returns no address): ask
-        // for the link directly instead of sending them through the consent
-        // dialog a second time for something already granted.
+        // Already verified: show the success screen (which offers the optional
+        // link) instead of asking for consent a second time.
         setVerified(true);
-        setStep('username');
+        setStep('code');
       } else {
         setStep('oauth');
         // Coming back from a redirect (blocked popup, or a connection finished in
@@ -239,10 +238,10 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
         await refresh();
         setUsernameInput(res.data.username || '');
         setVerified(true);
-        // Facebook Login proves the account but hands back no profile address,
-        // so when we hold no link yet the next step asks for it — never a
-        // "verified" screen sitting above a dead link.
-        setStep(res.data.username ? 'code' : 'username');
+        // The badge is earned by the authorization itself, so this ends HERE.
+        // The profile address is optional and lives behind one small action on
+        // the success screen — never a mandatory field in the middle of the flow.
+        setStep('code');
         return true;
       }
       if (!silent) {
@@ -667,9 +666,11 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
                 </span>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-1)' }}>{p.label}</div>
-                  <div style={{ fontSize: 11, color: 'var(--text-3)' }}>@{existingUsername || usernameInput}</div>
+                  {(existingUsername || usernameInput) && (
+                    <div style={{ fontSize: 11, color: 'var(--text-3)' }}>@{existingUsername || usernameInput}</div>
+                  )}
                 </div>
-                <button onClick={() => { setStep(selected === 'instagram' || selected === 'facebook' ? 'oauth' : 'username'); setVerified(false); setOauthError(''); }}
+                <button onClick={() => { setStep(verified ? 'username' : (selected === 'instagram' || selected === 'facebook' ? 'oauth' : 'username')); setVerified(false); setOauthError(''); }}
                   style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 4, background: 'var(--surface-3)', border: '1px solid var(--border-1)', borderRadius: 10, padding: '7px 12px', fontSize: 12, fontWeight: 700, color: 'var(--text-2)', cursor: 'pointer' }}>
                   <Edit3 size={13} /> {t('sl_edit')}
                 </button>
@@ -685,7 +686,17 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
                   <div style={{ fontSize: 13, color: 'var(--text-2)', lineHeight: 1.6 }}>
                     {t('sl_verified_body')}{!isUserVerified(user) ? t('sl_verified_after_kyc') : ''}.
                   </div>
-                  <button onClick={handleClose} style={{ marginTop: 20, width: '100%', height: 48, borderRadius: 12, background: 'linear-gradient(135deg, #fbbf24, #d97706)', color: 'white', border: 'none', fontWeight: 700, fontSize: 14, cursor: 'pointer', boxShadow: '0 4px 16px rgba(217,119,6,0.3)' }}>
+                  {/* ── THE LINK IS OPTIONAL, AND IT SAYS SO ──────────────────
+                      The badge was earned the moment they authorized. Asking
+                      for an address inside the flow turned one click into two
+                      steps; it now lives here, offered once, skippable. */}
+                  {!existingUsername && (
+                    <button onClick={() => setStep('username')}
+                      style={{ marginTop: 16, width: '100%', height: 44, borderRadius: 12, background: 'transparent', border: '1px solid var(--border-1)', color: 'var(--text-2)', fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>
+                      הוספת קישור לפרופיל (לא חובה)
+                    </button>
+                  )}
+                  <button onClick={handleClose} style={{ marginTop: existingUsername ? 20 : 8, width: '100%', height: 48, borderRadius: 12, background: 'linear-gradient(135deg, #fbbf24, #d97706)', color: 'white', border: 'none', fontWeight: 700, fontSize: 14, cursor: 'pointer', boxShadow: '0 4px 16px rgba(217,119,6,0.3)' }}>
                     {t('sl_done')}
                   </button>
                 </div>

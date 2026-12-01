@@ -184,15 +184,25 @@ export default async function (req: Request): Promise<Response> {
         return resultPage(false, state.mode, reason);
       }
 
-      // Only `id` is needed. The `link` field would require Meta's `user_link`
-      // permission (and an App Review); the numeric id needs no review and
-      // profile.php?id=… always resolves to the same profile.
-      const meRes = await fetch(
-        `${GRAPH}/me?fields=id&access_token=${encodeURIComponent(accessToken)}`,
-        { signal: AbortSignal.timeout(10000) },
-      );
-      const me = await meRes.json();
+      // ── `link` IS THE ONLY FIELD THAT CARRIES A PROFILE ADDRESS ────────────
+      // It needs the `user_link` permission, which Meta grants only after App
+      // Review. Asking for the field costs nothing while the permission is
+      // missing: Facebook answers without it, or refuses the field alone, and
+      // the request is repeated for `id` only. So the day the review is
+      // approved this flow becomes a SINGLE CLICK with no code change — the
+      // address arrives with the login and is stored right here, with nothing
+      // left to ask the member.
+      const askMe = (fields: string) =>
+        fetch(`${GRAPH}/me?fields=${fields}&access_token=${encodeURIComponent(accessToken)}`, {
+          signal: AbortSignal.timeout(10000),
+        }).then((r) => r.json()).catch(() => null);
+
+      let me = await askMe('id,link');
+      if (!me?.id) me = await askMe('id');
       if (!me?.id) return resultPage(false, state.mode, 'profile');
+
+      const profileLink =
+        typeof me?.link === 'string' && /^https?:\/\//i.test(me.link) ? me.link : '';
 
       const base44 = createClientFromRequest(req);
       await base44.asServiceRole.entities.User.update(state.userId, {
@@ -209,6 +219,10 @@ export default async function (req: Request): Promise<Response> {
         facebook_verified: true,
         facebook_verified_at: new Date().toISOString(),
         facebook_verify_code: '',
+        // A real address only, and only when Meta handed one over. Never the
+        // app-scoped id — building a link from it is what opened "content
+        // isn't available".
+        ...(profileLink ? { facebook_username: profileLink } : {}),
       });
 
       return resultPage(true, state.mode, '');
@@ -229,8 +243,11 @@ export default async function (req: Request): Promise<Response> {
     if (action === 'probe') {
       const rows = await base44.asServiceRole.entities.User.filter({ id: user.id });
       const record = rows?.[0] || {};
+      // `verified` is the BADGE — ownership, proven by the authorization alone.
+      // `username` is the optional clickable address. They are separate: the
+      // login earns the badge, and the address is only ever a bonus.
       return Response.json({
-        verified: Boolean(record.facebook_verified && record.facebook_username),
+        verified: Boolean(record.facebook_verified),
         username: record.facebook_username || '',
       });
     }
