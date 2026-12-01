@@ -130,9 +130,11 @@ export default function SocialLinksSection({ user }) {
                     <p.icon size={17} color="white" />
                   </span>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text-1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {displaySocialHandle(username)}
-                    </div>
+                    {displaySocialHandle(username) && (
+                      <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text-1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {displaySocialHandle(username)}
+                      </div>
+                    )}
                     <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-3)', marginTop: 1 }}>{p.label}</div>
                   </div>
                   {/* ── A CONNECTION WITH NO PROFILE ADDRESS ─────────────────
@@ -235,7 +237,9 @@ function ManageSheet({ user, onClose, onDisconnect, loading, isKycVerified, t, i
                     <p.icon size={16} color="white" />
                   </span>
                   <div style={{ flex: 1 }}>
-                    <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-1)' }}>{displaySocialHandle(u)}</div>
+                    {displaySocialHandle(u) && (
+                      <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-1)' }}>{displaySocialHandle(u)}</div>
+                    )}
                     <div style={{ fontSize: 11, color: v && isKycVerified ? '#d97706' : 'var(--text-3)' }}>{p.label} {v ? t('sl_verified_check') : t('sl_pending_verify')}</div>
                   </div>
                 </div>

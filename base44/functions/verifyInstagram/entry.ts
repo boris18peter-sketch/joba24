@@ -615,6 +615,31 @@ export default async function(req) {
       }
     }
 
+    // ── Save a profile LINK on an account that is ALREADY verified ───────────
+    // Facebook Login proves the member owns a Facebook account but does not
+    // hand over the profile address, so the link comes from the member. Asking
+    // for a second bio-code round here would be theatre: the badge is already
+    // theirs. This stores the link they paste, nothing else.
+    if (action === 'save_link') {
+      const clean = normalizeUsername(platform, username);
+      let link = '';
+      if (/^https?:\/\//i.test(clean)) {
+        // facebook.com/share/<token>, /people/<name>/<id>: the path IS the
+        // address, and the normaliser already rebuilt it canonically.
+        link = clean;
+      } else if (/^\d{5,}$/.test(clean)) {
+        // A numeric Facebook profile has no username, so its address is the
+        // profile.php form. Storing the bare number would build
+        // facebook.com/<id>, which opens nothing.
+        link = `https://www.facebook.com/profile.php?id=${clean}`;
+      }
+      if (!link) {
+        return Response.json({ error: 'הדבק קישור לפרופיל (מתחיל ב-https://)' }, { status: 400 });
+      }
+      await base44.asServiceRole.entities.User.update(user.id, { [usernameField]: link });
+      return Response.json({ success: true, username: link });
+    }
+
     // ── Disconnect ──
     if (action === 'disconnect') {
       await base44.asServiceRole.entities.User.update(user.id, {

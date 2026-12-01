@@ -230,9 +230,11 @@ export default function PublicProfile() {
                     <p.icon size={17} color="white" />
                   </span>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text-1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {displaySocialHandle(p.username)}
-                    </div>
+                    {displaySocialHandle(p.username) && (
+                      <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text-1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {displaySocialHandle(p.username)}
+                      </div>
+                    )}
                     <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-3)', marginTop: 1 }}>{p.label}</div>
                   </div>
                   {p.verified && (

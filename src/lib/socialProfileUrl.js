@@ -175,6 +175,12 @@ export function facebookAppUrl(webUrl) {
  */
 export function displaySocialHandle(raw) {
   const value = String(raw || '').trim();
+  // `profile.php?id=<n>` is Facebook's INTERNAL address for a profile with no
+  // username. Nobody can read it, and printing it under the network's name
+  // ("facebook.com/profile.php?id=114585…") read as a bug on the profile. The
+  // row shows the network and its badge; the address stays in the record, where
+  // the link itself needs it.
+  if (/profile\.php\?id=|facebook\.com\/(share|people|p)\//i.test(value)) return '';
   const handle = cleanSocialHandle(value);
   if (handle && !handle.includes('/')) return `@${handle}`;
 

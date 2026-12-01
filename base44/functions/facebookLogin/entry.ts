@@ -196,7 +196,16 @@ export default async function (req: Request): Promise<Response> {
 
       const base44 = createClientFromRequest(req);
       await base44.asServiceRole.entities.User.update(state.userId, {
-        facebook_username: `https://www.facebook.com/profile.php?id=${me.id}`,
+        // ── THE ID META RETURNS IS NOT A PROFILE ADDRESS ────────────────────
+        // `me.id` is an APP-SCOPED id, and `profile.php?id=<it>` answers "This
+        // content isn't available right now" — confirmed on a real
+        // authorization. The address a person can actually open comes from the
+        // `user_link` permission, which needs its own review.
+        //
+        // So the authorization is recorded as what it proves (this member owns
+        // a Facebook account) and NOTHING is written to the profile link: the
+        // link is collected from the member instead, and an existing one is
+        // never overwritten with a dead address.
         facebook_verified: true,
         facebook_verified_at: new Date().toISOString(),
         facebook_verify_code: '',

@@ -192,6 +192,12 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
         setUsernameInput(u);
         setVerified(true);
         setStep('code');
+      } else if (isVerified) {
+        // Verified but no profile link yet (Facebook returns no address): ask
+        // for the link directly instead of sending them through the consent
+        // dialog a second time for something already granted.
+        setVerified(true);
+        setStep('username');
       } else {
         setStep('oauth');
         // Coming back from a redirect (blocked popup, or a connection finished in
@@ -233,7 +239,10 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
         await refresh();
         setUsernameInput(res.data.username || '');
         setVerified(true);
-        setStep('code');
+        // Facebook Login proves the account but hands back no profile address,
+        // so when we hold no link yet the next step asks for it — never a
+        // "verified" screen sitting above a dead link.
+        setStep(res.data.username ? 'code' : 'username');
         return true;
       }
       if (!silent) {
@@ -331,6 +340,29 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
     // Runs once for the platform the sheet was opened on.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // ── Save the profile link on an account that is ALREADY verified ──────────
+  // Facebook Login proves the member owns a Facebook account but never returns
+  // the profile address (the id it returns is app-scoped and opens nothing), so
+  // the link is the one thing only the member can supply. No second code round:
+  // the badge is already theirs.
+  const handleSaveLink = async () => {
+    if (!usernameInput.trim() || inputUnresolvable) return;
+    setLoading(true);
+    try {
+      const res = await base44.functions.invoke('verifyInstagram', {
+        action: 'save_link', platform: selected, username: usernameInput,
+      });
+      if (res.data?.error) { toast.error(res.data.error); return; }
+      await refresh();
+      setStep('code');
+      toast.success('הקישור נשמר');
+    } catch (e) {
+      toast.error('שמירת הקישור נכשלה. נסה שוב.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleGenerateCode = async () => {
     if (!usernameInput.trim() || inputUnresolvable) return;
@@ -496,19 +528,35 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
               </div>
 
               <div style={{ marginBottom: 8 }}>
-                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-2)', marginBottom: 6 }}>{t('sl_your_username', { platform: p.label })}</div>
+                {verified && (
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, background: 'var(--color-success-bg)', border: '1px solid var(--color-success-border)', borderRadius: 10, padding: '10px 12px', marginBottom: 12 }}>
+                    <CheckCircle size={15} color="var(--color-success)" style={{ flexShrink: 0, marginTop: 1 }} />
+                    <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--color-success)', lineHeight: 1.5 }}>
+                      החשבון אומת. נותר להוסיף את הקישור לפרופיל שלך.
+                    </span>
+                  </div>
+                )}
+                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-2)', marginBottom: 6 }}>
+                  {p.key === 'facebook' ? 'הקישור לפרופיל שלך ב-Facebook' : t('sl_your_username', { platform: p.label })}
+                </div>
                 <input
                   type="text"
                   value={usernameInput}
                   onChange={e => setUsernameInput(e.target.value)}
-                  onKeyDown={e => { if (e.key === 'Enter') handleGenerateCode(); }}
-                  placeholder={t('sl_username_placeholder')}
+                  onKeyDown={e => { if (e.key === 'Enter') (verified ? handleSaveLink() : handleGenerateCode()); }}
+                  placeholder={p.key === 'facebook' ? 'https://www.facebook.com/...' : t('sl_username_placeholder')}
                   dir="ltr"
                   autoFocus
                   style={{ width: '100%', height: 48, borderRadius: 12, border: '1.5px solid var(--border-1)', background: 'var(--surface-2)', color: 'var(--text-1)', padding: '0 14px', fontSize: 15, outline: 'none', boxSizing: 'border-box' }}
                 />
-                <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 4 }}>
-                  {t('sl_username_hint')}
+                <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 4, lineHeight: 1.5 }}>
+                  {p.key === 'facebook'
+                    // Facebook has no username most people know: its address IS a
+                    // profile link. Asking for "a username" sent them to a field
+                    // they could not fill, so the field asks for the link and
+                    // says where to find it.
+                    ? 'הקישור נמצא בפרופיל שלך: לחץ על ⋯ ואז "העתק קישור", והדבק אותו כאן.'
+                    : t('sl_username_hint')}
                 </div>
 
                 {/* ── A NAME CANNOT BECOME A LINK ──────────────────────────
@@ -534,10 +582,10 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
                 )}
               </div>
 
-              <button onClick={handleGenerateCode} disabled={!usernameInput.trim() || inputUnresolvable || loading}
+              <button onClick={verified ? handleSaveLink : handleGenerateCode} disabled={!usernameInput.trim() || inputUnresolvable || loading}
                 style={{ width: '100%', height: 48, borderRadius: 12, background: (usernameInput.trim() && !inputUnresolvable) ? p.brandSolid : 'var(--surface-3)', color: 'white', border: 'none', fontWeight: 700, fontSize: 14, cursor: (usernameInput.trim() && !inputUnresolvable) ? 'pointer' : 'not-allowed', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
                 {loading ? <Loader2 size={18} className="animate-spin" /> : <ArrowRight size={18} style={backIconStyle} />}
-                {t('sl_continue')}
+                {verified ? 'שמור קישור' : t('sl_continue')}
               </button>
             </div>
           )}
