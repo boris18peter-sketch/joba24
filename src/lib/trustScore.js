@@ -24,9 +24,16 @@
 // The counter is authoritative, so the score is the larger of the two and can
 // never go backwards because a list happened to be short, filtered or truncated.
 export function getCompletedCount(tasks, user) {
-  const fromTasks = Array.isArray(tasks) ? tasks.filter(t => t.status === 'COMPLETED').length : 0;
   const counter = Number(user?.tasks_completed) || 0;
-  return Math.max(fromTasks, counter);
+  const fromTasks = Array.isArray(tasks) ? tasks.filter(t => t.status === 'COMPLETED').length : 0;
+  // ── THE COUNTER WINS, EVERYWHERE ──────────────────────────────────────────
+  // This took the HIGHER of the two. The counter is the same figure on every
+  // surface, while the task list only exists on some of them — and where it does
+  // exist it is a brand-scoped window. That is how one account scored 99 on its
+  // own profile and 97 on its public one, from a difference that was never real.
+  // The counter is authoritative; the list is only a fallback for a record that
+  // carries no counter at all.
+  return counter || fromTasks;
 }
 
 export function calculateTrustScore(user, { tasks = [], reviews = [] } = {}) {

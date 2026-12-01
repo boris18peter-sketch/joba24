@@ -2210,7 +2210,9 @@ export default function CreateTask() {
                 </div>
               )}
               <div style={{ position: 'relative', marginBottom: 8 }}>
-                <Input type="text" inputMode="numeric" pattern="[0-9]*" placeholder="100"
+                {/* No number in the field: a grey "100" read as a price the app
+                    had already chosen. The ₪ sits at the end of the field. */}
+                <Input type="text" inputMode="numeric" pattern="[0-9]*" placeholder=""
                   value={form.price}
                   onChange={e => { if (hasActiveApplications) return; const v = e.target.value.replace(/[^0-9]/g, ''); set('price', v); setErrors(p => ({...p, price: false})); }}
                   disabled={hasActiveApplications}

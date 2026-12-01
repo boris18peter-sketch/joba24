@@ -100,10 +100,17 @@ Deno.serve(async (req) => {
     }
 
     const reviewRatings = reviews.map(r => r.rating).filter(r => typeof r === 'number' && r > 0);
-    const computedRating = reviewRatings.length > 0
+    // ── THE STORED FIGURES COME FIRST ───────────────────────────────────────
+    // This recomputed the average from the review rows while the member's own
+    // profile read the stored `rating` — two different sums of the same thing,
+    // which is how one account showed 99 on one screen and 97 on another. The
+    // stored figure is what every surface reads, so it leads; the live average
+    // is the fallback for a record that has none.
+    const liveRating = reviewRatings.length > 0
       ? reviewRatings.reduce((a, b) => a + b, 0) / reviewRatings.length
-      : (targetUser.rating || 0);
-    const computedRatingCount = reviews.length || targetUser.rating_count || 0;
+      : 0;
+    const computedRating = (targetUser.rating || 0) || liveRating;
+    const computedRatingCount = targetUser.rating_count || reviews.length || 0;
 
     // ── The two "completed tasks" figures are COUNTED, not downloaded ───────
     // Each was fetched as up to 200 full task records and then measured with
@@ -113,7 +120,10 @@ Deno.serve(async (req) => {
       base44.asServiceRole.entities.Task.count({ worker_id: userId, status: 'COMPLETED' }),
       base44.asServiceRole.entities.Task.count({ client_id: userId, status: 'COMPLETED' }),
     ]);
-    const computedTasksCompleted = completedAsWorker || targetUser.tasks_completed || 0;
+    // Same rule as the rating: the stored counter is the figure every screen
+    // shows, so it is never replaced by a live count that only this endpoint
+    // can compute.
+    const computedTasksCompleted = targetUser.tasks_completed || completedAsWorker || 0;
     const computedTasksPosted = completedAsClient || 0;
 
     return Response.json({

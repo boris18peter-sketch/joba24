@@ -74,12 +74,18 @@ export default function PriceSuggestion({ category, estimatedTime, description, 
   useEffect(() => {
     if (!category || !ready) return;
     let cancelled = false;
-    setResult(null);
     setApplied(false);
     const fallback = () => {
       const r = getRateRange(category, isHourly);
       return { min: r.min, max: r.max, reason: t('ps_market_fallback'), confidence: 'low' };
     };
+    // ── THE CARD ANSWERS AT ONCE, THEN REFINES ──────────────────────────────
+    // The tailored figure is an AI call and takes several seconds. Until it
+    // arrived the card was a bare "מנתחים…" strip, which read as the app being
+    // stuck — and an empty box where a price should be is exactly what confused
+    // publishers. The category's market range is known instantly, so it is shown
+    // immediately as the answer and replaced by the tailored one when it lands.
+    setResult({ ...fallback(), provisional: true });
     const timer = setTimeout(async () => {
       try {
         const res = await analyzePrice({
@@ -192,6 +198,18 @@ export default function PriceSuggestion({ category, estimatedTime, description, 
         <div style={{ fontSize: 10.5, color: 'var(--text-2)', fontWeight: 400, marginTop: 1 }}>
           {t('ps_based_on_your_input', 'בהתבסס על פרטי המשימה שהזנת')}
         </div>
+
+        {/* A market figure is already on screen; this says the tailored one is
+            still on its way, so the number changing a moment later is expected
+            rather than a glitch. */}
+        {result.provisional && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 3 }}>
+            <Loader2 size={11} className="animate-spin" color="var(--brand-primary)" style={{ flexShrink: 0 }} />
+            <span style={{ fontSize: 10.5, color: 'var(--text-2)', fontWeight: 500 }}>
+              {t('ps_refining', 'מעדכנים לפי פרטי המשימה…')}
+            </span>
+          </div>
+        )}
 
         {/* THE AFFORDANCE — a chevron before, a single tick after */}
         <div style={{
