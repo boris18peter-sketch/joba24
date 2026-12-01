@@ -159,7 +159,10 @@ export async function trackMetaPurchase({ transactionId, value, currency = 'ILS'
   const amount = Number(value);
   await trackMetaEvent(
     MetaEvents.Purchase,
-    { ...params, currency },
+    // `fb_currency` — the SDK's reserved parameter name. Passing a parameter
+    // called "currency" stores a custom field and leaves the purchase with no
+    // currency, which Meta then reports as an invalid price.
+    { ...params, fb_currency: currency },
     Number.isFinite(amount) && amount > 0 ? amount : null
   );
 }

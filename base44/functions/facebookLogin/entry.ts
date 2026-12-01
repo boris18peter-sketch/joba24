@@ -1,0 +1,227 @@
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { secrets } from 'base44:runtime';
+
+/**
+ * Facebook Login — connect a member's Facebook profile by AUTHORIZING, instead
+ * of asking them to type a name and paste a code into their bio.
+ *
+ * ── WHY THIS REPLACES THE BIO CODE FOR FACEBOOK ──────────────────────────────
+ * Most Facebook profiles have no username at all: their address is a link
+ * (facebook.com/share/…, /people/<name>/<id>, profile.php?id=…). A display name
+ * cannot be turned into one, which is why "username" was the wrong field, and
+ * the bio is hidden from non-friends and blocked from automated reading, so the
+ * code could only ever be checked by hand.
+ *
+ * Here Facebook itself says who the member is. The token is exchanged server
+ * side, the numeric profile id comes back, and the link is built from it — so
+ * the stored address always resolves, and ownership is proven by the
+ * authorization itself. Nothing to copy, nothing to approve.
+ *
+ * TWO ENTRY POINTS, ONE FUNCTION:
+ *   POST { action: 'start', mode }  → signed-in member asks for the consent URL
+ *   POST { action: 'probe' }        → "did it finish?" (used on return, and when
+ *                                     the sheet is reopened)
+ *   GET  ?code=…&state=…            → Facebook redirects the browser here
+ *
+ * The callback is public by necessity, so the member it writes to is carried in
+ * a state token signed with the app secret and valid for 15 minutes. Nothing in
+ * the request can name a different user.
+ */
+
+const REDIRECT_URI = 'https://joba24.base44.app/functions/facebookLogin';
+const APP_URL = 'https://joba24.com';
+const GRAPH = 'https://graph.facebook.com/v19.0';
+const STATE_TTL_MS = 15 * 60 * 1000;
+
+function toB64Url(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  let raw = '';
+  for (const b of bytes) raw += String.fromCharCode(b);
+  return btoa(raw).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function fromB64Url(value: string): Uint8Array {
+  const normalised = value.replace(/-/g, '+').replace(/_/g, '/');
+  const padded = normalised + '='.repeat((4 - (normalised.length % 4)) % 4);
+  const raw = atob(padded);
+  const bytes = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i += 1) bytes[i] = raw.charCodeAt(i);
+  return bytes;
+}
+
+async function sign(secret: string, payload: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  return toB64Url(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payload)));
+}
+
+async function makeState(userId: string, mode: string, secret: string): Promise<string> {
+  const payload = `${userId}.${mode}.${Date.now()}`;
+  const encoded = toB64Url(new TextEncoder().encode(payload).buffer as ArrayBuffer);
+  return `${encoded}.${await sign(secret, payload)}`;
+}
+
+/** The user id and return mode inside a state token, or null when forged/expired. */
+async function readState(
+  state: string,
+  secret: string,
+): Promise<{ userId: string; mode: string } | null> {
+  const [encoded, signature] = String(state || '').split('.');
+  if (!encoded || !signature) return null;
+  const payload = new TextDecoder().decode(fromB64Url(encoded));
+  if ((await sign(secret, payload)) !== signature) return null;
+  const [userId, mode, issuedAt] = payload.split('.');
+  if (!userId || !issuedAt) return null;
+  if (Date.now() - Number(issuedAt) > STATE_TTL_MS) return null;
+  return { userId, mode: mode === 'app' ? 'app' : 'popup' };
+}
+
+/**
+ * The page Facebook's redirect lands on. It exists so the flow ENDS somewhere
+ * sensible on both surfaces:
+ *   popup (web)  → closes itself; if the browser refuses, it returns to the app
+ *   app   (native) → the in-app browser shows a short confirmation, and the
+ *                  member closing it is what the app listens for
+ * A page that instead redirected straight to the app would load the whole app
+ * inside the in-app browser overlay, leaving the member stranded there.
+ */
+function resultPage(ok: boolean, mode: string, reason: string): Response {
+  const title = ok ? 'החיבור עם Facebook הושלם' : 'החיבור לא הושלם';
+  const detail = ok
+    ? 'אפשר לסגור את החלון ולחזור לאפליקציה'
+    : 'אפשר לסגור את החלון ולנסות שוב';
+  const target = ok
+    ? `${APP_URL}/?facebook=ok`
+    : `${APP_URL}/?facebook=error&reason=${encodeURIComponent(reason)}`;
+  const autoReturn = mode === 'popup'
+    ? `<script>
+        try { window.close(); } catch (e) {}
+        setTimeout(function () { if (!window.closed) location.replace(${JSON.stringify(target)}); }, 500);
+      </script>`
+    : '';
+
+  return new Response(
+    `<!doctype html><html dir="rtl"><head><meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      <title>${title}</title></head>
+      <body style="margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#f2f5fb;font-family:system-ui,-apple-system,sans-serif;color:#0d1e40">
+        <div style="text-align:center;padding:24px">
+          <div style="width:64px;height:64px;border-radius:50%;margin:0 auto 16px;display:flex;align-items:center;justify-content:center;font-size:30px;background:${ok ? '#dcfce7' : '#fef3c7'}">${ok ? '✓' : '!'}</div>
+          <p style="font-size:17px;font-weight:800;margin:0 0 6px">${title}</p>
+          <p style="font-size:13px;color:#4b6083;margin:0">${detail}</p>
+        </div>
+        ${autoReturn}
+      </body></html>`,
+    { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } },
+  );
+}
+
+export default async function (req: Request): Promise<Response> {
+  const url = new URL(req.url);
+  const appId = secrets.get('FACEBOOK_APP_ID');
+  const appSecret = secrets.get('FACEBOOK_APP_SECRET');
+  const configured = Boolean(appId && appSecret);
+
+  // ── CALLBACK: Facebook sent the browser back here ────────────────────────
+  if (req.method === 'GET') {
+    if (!configured) return resultPage(false, 'app', 'not_configured');
+
+    const denied = url.searchParams.get('error');
+    const code = url.searchParams.get('code');
+    if (denied && !code) {
+      const reason = url.searchParams.get('error_description') || denied;
+      return resultPage(false, 'popup', reason);
+    }
+    if (!code) return resultPage(false, 'popup', 'no_code');
+
+    const state = await readState(url.searchParams.get('state') || '', appSecret);
+    if (!state) return resultPage(false, 'popup', 'state');
+
+    try {
+      const tokenQuery = new URLSearchParams({
+        client_id: appId,
+        redirect_uri: REDIRECT_URI,
+        client_secret: appSecret,
+        code,
+      });
+      const tokenRes = await fetch(`${GRAPH}/oauth/access_token?${tokenQuery}`, {
+        signal: AbortSignal.timeout(10000),
+      });
+      const tokenBody = await tokenRes.json();
+      const accessToken = tokenBody?.access_token;
+      if (!accessToken) {
+        const reason = tokenBody?.error?.message || 'token';
+        return resultPage(false, state.mode, reason);
+      }
+
+      // Only `id` is needed. The `link` field would require Meta's `user_link`
+      // permission (and an App Review); the numeric id needs no review and
+      // profile.php?id=… always resolves to the same profile.
+      const meRes = await fetch(
+        `${GRAPH}/me?fields=id&access_token=${encodeURIComponent(accessToken)}`,
+        { signal: AbortSignal.timeout(10000) },
+      );
+      const me = await meRes.json();
+      if (!me?.id) return resultPage(false, state.mode, 'profile');
+
+      const base44 = createClientFromRequest(req);
+      await base44.asServiceRole.entities.User.update(state.userId, {
+        facebook_username: `https://www.facebook.com/profile.php?id=${me.id}`,
+        facebook_verified: true,
+        facebook_verified_at: new Date().toISOString(),
+        facebook_verify_code: '',
+      });
+
+      return resultPage(true, state.mode, '');
+    } catch (error) {
+      console.error('facebookLogin callback failed:', error?.message);
+      return resultPage(false, state.mode, 'server');
+    }
+  }
+
+  // ── INVOKED FROM THE APP ─────────────────────────────────────────────────
+  try {
+    const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
+    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+
+    const { action, mode } = await req.json().catch(() => ({}));
+
+    if (action === 'probe') {
+      const rows = await base44.asServiceRole.entities.User.filter({ id: user.id });
+      const record = rows?.[0] || {};
+      return Response.json({
+        verified: Boolean(record.facebook_verified && record.facebook_username),
+        username: record.facebook_username || '',
+      });
+    }
+
+    if (action === 'start') {
+      if (!configured) {
+        return Response.json(
+          { error: 'חיבור Facebook עדיין לא מוגדר. חסרים פרטי אפליקציית ה-Meta.' },
+          { status: 400 },
+        );
+      }
+      const state = await makeState(user.id, mode === 'app' ? 'app' : 'popup', appSecret);
+      const params = new URLSearchParams({
+        client_id: appId,
+        redirect_uri: REDIRECT_URI,
+        state,
+        response_type: 'code',
+        scope: 'public_profile',
+        display: 'popup',
+      });
+      return Response.json({ url: `${GRAPH}/dialog/oauth?${params}` });
+    }
+
+    return Response.json({ error: 'Unknown action' }, { status: 400 });
+  } catch (error) {
+    return Response.json({ error: error.message }, { status: 500 });
+  }
+}

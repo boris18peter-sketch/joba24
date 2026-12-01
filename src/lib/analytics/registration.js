@@ -42,6 +42,22 @@ const NEW_ACCOUNT_DAYS = 7;
 const ATTEMPTS = 3;
 const RETRY_DELAY_MS = 1200;
 
+// ── A PRICE AND A CURRENCY ARE REQUIRED ON THIS EVENT ──────────────────────
+// Events Manager reported "100% of your app fb_mobile_complete_registration
+// events are not sending valid price and currency information"
+// (app_missing_or_invalid_value_and_currency_single_event_actions). The event
+// carried NEITHER: it was logged with no parameters and no value at all, so
+// Meta could not treat it as a value-bearing conversion and dropped it from its
+// return-on-ad-spend modelling.
+//
+// The value is 0 on purpose: nobody pays to register, and putting the signup
+// bonus here would tell Meta a registration is worth about 100 ILS, which would
+// make it bid far above what a registration actually returns. Real revenue
+// reaches Meta through the Purchase event; this one only has to be VALID, which
+// means a numeric value and a real ISO-4217 currency code.
+const REGISTRATION_VALUE = 0;
+const REGISTRATION_CURRENCY = 'ILS';
+
 /**
  * Parses an account timestamp from any of the formats the backend returns.
  * A fraction longer than three digits is trimmed, and a missing zone designator
@@ -83,7 +99,14 @@ async function sendMetaRegistration(user) {
   if (alreadySent(user.id)) return true;
 
   for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
-    const result = await trackMetaEventConfirmed(MetaEvents.CompleteRegistration);
+    const result = await trackMetaEventConfirmed(
+      MetaEvents.CompleteRegistration,
+      // `fb_currency` is the SDK's own reserved parameter name. A parameter
+      // called plain "currency" is a CUSTOM field: Meta stores it, and still
+      // reports the event as having no currency.
+      { fb_currency: REGISTRATION_CURRENCY },
+      REGISTRATION_VALUE,
+    );
     if (result.sent) {
       markSent(user.id);
       return true;

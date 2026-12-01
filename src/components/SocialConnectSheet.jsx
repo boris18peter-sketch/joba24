@@ -69,7 +69,12 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
   // Opening the sheet FOR a specific network skips the picker: that is how a
   // member repairs a connection whose link could not be resolved, without being
   // asked to choose the network they just tapped.
-  const [step, setStep] = useState(initialPlatform ? 'username' : 'choose'); // 'choose' | 'username' | 'code' | 'oauth'
+  // Opening FOR a network skips the picker. Facebook opens on the authorization
+  // step, because authorizing is now the whole flow — the name field is only the
+  // manual fallback.
+  const [step, setStep] = useState(
+    initialPlatform ? (initialPlatform === 'facebook' ? 'oauth' : 'username') : 'choose',
+  );
   const [selected, setSelected] = useState(initialPlatform || null);
   const [usernameInput, setUsernameInput] = useState('');
   const [code, setCode] = useState('');
@@ -86,7 +91,7 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
   const [oauthError, setOauthError] = useState('');
   const popupRef = useRef(null);
   // The close-poll for the OAuth popup. Held in a ref so the sheet's own close
-  // can stop it — see handleInstagramOAuth.
+  // can stop it — see handleOAuth.
   const pollRef = useRef(null);
 
   const p = PLATFORMS.find(pl => pl.key === selected);
@@ -179,8 +184,10 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
     const c = user?.[`${key}_verify_code`];
     const isVerified = user?.[`${key}_verified`];
 
-    // Instagram uses OAuth — route to the 'oauth' step unless already verified
-    if (key === 'instagram') {
+    // Instagram AND Facebook connect by AUTHORIZING, not by typing: the network
+    // itself returns the real profile, so there is no name to guess, no code to
+    // paste into a bio and nothing for an admin to approve by hand.
+    if (key === 'instagram' || key === 'facebook') {
       if (isVerified && u) {
         setUsernameInput(u);
         setVerified(true);
@@ -190,7 +197,7 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
         // Coming back from a redirect (blocked popup, or a connection finished in
         // the system browser) must not ask for the same consent again. This probe
         // is silent: "not connected" is the normal answer and shows no error.
-        completeInstagramOAuth({ silent: true });
+        completeOAuth({ silent: true });
       }
       return;
     }
@@ -208,18 +215,21 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
     }
   };
 
-  // ── Finish (or quietly look for) an Instagram OAuth connection ─────────────
-  // One endpoint, two uses: `silent` is the probe that runs when the visitor
-  // lands back in the sheet — a connection made in another tab, or in the system
+  // ── Finish (or quietly look for) an OAuth connection ──────────────────────
+  // One call, two uses: `silent` is the probe that runs when the visitor lands
+  // back in the sheet — a connection made in another tab, or in the system
   // browser, is picked up here instead of being asked for again.
-  const completeInstagramOAuth = async ({ silent = false } = {}) => {
+  const completeOAuth = async ({ silent = false } = {}) => {
     if (!silent) setLoading(true);
+    // Declared OUTSIDE the try: the catch below needs it to say which network
+    // failed, and a const inside the try is not in scope there.
+    const isFacebook = selected === 'facebook';
     try {
-      const res = await base44.functions.invoke('verifyInstagram', {
-        action: 'oauth_verify', platform: 'instagram',
-      });
+      const res = isFacebook
+        ? await base44.functions.invoke('facebookLogin', { action: 'probe' })
+        : await base44.functions.invoke('verifyInstagram', { action: 'oauth_verify', platform: 'instagram' });
       if (res.data?.verified) {
-        toast.success(t('sl_verified_success', { platform: 'Instagram' }));
+        toast.success(t('sl_verified_success', { platform: isFacebook ? 'Facebook' : 'Instagram' }));
         await refresh();
         setUsernameInput(res.data.username || '');
         setVerified(true);
@@ -227,11 +237,16 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
         return true;
       }
       if (!silent) {
-        setOauthError(res.data?.error || 'החיבור עם Instagram לא הושלם. נסה שוב.');
+        setOauthError(
+          res.data?.error
+          || (isFacebook ? 'החיבור עם Facebook לא הושלם. נסה שוב.' : 'החיבור עם Instagram לא הושלם. נסה שוב.'),
+        );
       }
     } catch (e) {
       if (!silent) {
-        setOauthError('החיבור עם Instagram נכשל. ודא שיש לך חשבון עסקי או יוצר (Creator) ב-Instagram.');
+        setOauthError(isFacebook
+          ? 'החיבור עם Facebook נכשל. נסה שוב.'
+          : 'החיבור עם Instagram נכשל. ודא שיש לך חשבון עסקי או יוצר (Creator) ב-Instagram.');
       }
     } finally {
       if (!silent) setLoading(false);
@@ -248,13 +263,22 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
   //   • native → the system browser, and its own finish event;
   //   • web    → the popup, which is still the nicest path when it is allowed;
   //   • blocked popup → a plain redirect, picked up by the probe on return.
-  const handleInstagramOAuth = async () => {
+  const handleOAuth = async () => {
     setOauthError('');
     setLoading(true);
     try {
-      const url = await base44.connectors.connectAppUser(INSTAGRAM_CONNECTOR_ID);
+      // `mode` tells the server which surface the browser came from: the in-app
+      // browser needs a page that waits to be closed, a web popup can close
+      // itself. Without it the confirmation page would load the whole app inside
+      // the native browser overlay.
+      const url = selected === 'facebook'
+        ? (await base44.functions.invoke('facebookLogin', {
+            action: 'start',
+            mode: Capacitor.isNativePlatform() ? 'app' : 'popup',
+          })).data?.url
+        : await base44.connectors.connectAppUser(INSTAGRAM_CONNECTOR_ID);
       if (!url) {
-        setOauthError('לא הצלחנו לפתוח את חיבור ה-Instagram. נסה שוב.');
+        setOauthError('לא הצלחנו לפתוח את החיבור. נסה שוב.');
         setLoading(false);
         return;
       }
@@ -262,7 +286,7 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
       if (Capacitor.isNativePlatform()) {
         const handle = await Browser.addListener('browserFinished', async () => {
           handle.remove();
-          await completeInstagramOAuth();
+          await completeOAuth();
         });
         await Browser.open({ url });
         return;
@@ -283,12 +307,12 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
           clearInterval(pollClose);
           pollRef.current = null;
           popupRef.current = null;
-          await completeInstagramOAuth();
+          await completeOAuth();
         }
       }, 600);
       pollRef.current = pollClose;
     } catch (e) {
-      setOauthError('שגיאה בפתיחת חיבור Instagram. נסה שוב.');
+      setOauthError('שגיאה בפתיחת החיבור. נסה שוב.');
       setLoading(false);
     }
   };
@@ -297,6 +321,15 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
   // would verify against a popup the visitor has already walked away from.
   useEffect(() => () => {
     if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
+  }, []);
+
+  // Opened straight onto Facebook (the "complete your link" chip on the profile):
+  // ask the server whether a connection already exists, so a member who has just
+  // authorized does not land on a button asking them to authorize again.
+  useEffect(() => {
+    if (initialPlatform === 'facebook') void completeOAuth({ silent: true });
+    // Runs once for the platform the sheet was opened on.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleGenerateCode = async () => {
@@ -494,7 +527,7 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
             </div>
           )}
 
-          {/* ── Step 2b: Instagram OAuth ── */}
+          {/* ── Step 2b: OAuth (Instagram / Facebook) ── */}
           {step === 'oauth' && p && (
             <div>
               <button onClick={() => setStep('choose')} style={{ display: 'flex', alignItems: 'center', gap: 6, background: 'none', border: 'none', color: 'var(--text-2)', fontSize: 13, fontWeight: 600, cursor: 'pointer', padding: '0 0 12px' }}>
@@ -512,15 +545,27 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
 
               <div style={{ background: 'var(--surface-3)', borderRadius: 14, padding: '16px', marginBottom: 16, textAlign: 'center' }}>
                 <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-1)', marginBottom: 6 }}>
-                  התחבר עם Instagram
+                  התחבר עם {p.label}
                 </div>
                 <div style={{ fontSize: 13, color: 'var(--text-2)', lineHeight: 1.5 }}>
-                  לחץ על הכפתור ואשר את החיבור עם Instagram.
+                  לחץ על הכפתור ואשר את החיבור עם {p.label}.
                   האימות מיידי — אין צורך בהעתקת קוד לביו.
                 </div>
-                <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 8, lineHeight: 1.4 }}>
-                  נדרש חשבון עסקי או יוצר (Creator) ב-Instagram.
-                </div>
+                {selected === 'instagram' ? (
+                  <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 8, lineHeight: 1.4 }}>
+                    נדרש חשבון עסקי או יוצר (Creator) ב-Instagram.
+                  </div>
+                ) : (
+                  // Facebook has no username field, so the manual path stays
+                  // available for anyone who would rather paste a link than
+                  // authorize — the code in the bio and the link both still work.
+                  <button
+                    onClick={() => { setStep('username'); setOauthError(''); }}
+                    style={{ marginTop: 10, background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 700, color: 'var(--brand-primary)', minHeight: 'unset' }}
+                  >
+                    או חבר ידנית עם קישור וקוד
+                  </button>
+                )}
               </div>
 
               {oauthError && (
@@ -531,7 +576,7 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
               )}
 
               <button
-                onClick={handleInstagramOAuth}
+                onClick={handleOAuth}
                 disabled={loading}
                 style={{
                   width: '100%', height: 50, borderRadius: 12,
@@ -542,8 +587,8 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
                   boxShadow: `0 3px 12px ${p.brandSolid}40`,
                 }}
               >
-                {loading ? <Loader2 size={18} className="animate-spin" /> : <Instagram size={18} />}
-                {loading ? 'מתחבר...' : 'התחבר עם Instagram'}
+                {loading ? <Loader2 size={18} className="animate-spin" /> : <p.icon size={18} />}
+                {loading ? 'מתחבר...' : `התחבר עם ${p.label}`}
               </button>
 
               {!loading && !oauthError && (
@@ -569,7 +614,7 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
                   <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-1)' }}>{p.label}</div>
                   <div style={{ fontSize: 11, color: 'var(--text-3)' }}>@{existingUsername || usernameInput}</div>
                 </div>
-                <button onClick={() => { setStep(selected === 'instagram' ? 'oauth' : 'username'); setVerified(false); setOauthError(''); }}
+                <button onClick={() => { setStep(selected === 'instagram' || selected === 'facebook' ? 'oauth' : 'username'); setVerified(false); setOauthError(''); }}
                   style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 4, background: 'var(--surface-3)', border: '1px solid var(--border-1)', borderRadius: 10, padding: '7px 12px', fontSize: 12, fontWeight: 700, color: 'var(--text-2)', cursor: 'pointer' }}>
                   <Edit3 size={13} /> {t('sl_edit')}
                 </button>
