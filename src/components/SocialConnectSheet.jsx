@@ -393,8 +393,27 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
         maxHeight: '90dvh', overflowY: 'auto',
       }}>
         <div style={{ width: 40, height: 4, borderRadius: 99, background: 'var(--border-1)', margin: '14px auto 0' }} />
-        <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '12px 16px 0' }}>
-          <button onClick={handleClose} style={{ width: 32, height: 32, borderRadius: 10, background: 'var(--surface-3)', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+        {/* ── ONE SYMMETRIC TOP EDGE ─────────────────────────────────────────
+            Back used to live INSIDE each step, as a text button under the header
+            card, while close sat alone in the corner: two different controls, in
+            two different places, at two different sizes. They now share one row
+            — same 32px square, same inset, opposite corners.
+
+            The word "חזרה" is gone on purpose: next to a 32px square it added
+            width the row could not spare, and the arrow alone is the control
+            every phone user already knows. The label survives as the button's
+            accessible name, so a screen reader still says it. */}
+        <div dir="ltr" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px 0' }}>
+          {step !== 'choose' ? (
+            <button
+              onClick={() => { setStep('choose'); setOauthError(''); }}
+              aria-label={t('sl_back')}
+              style={{ width: 32, height: 32, borderRadius: 10, background: 'var(--surface-3)', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 }}
+            >
+              <ArrowRight size={16} color="var(--text-2)" style={backIconStyle} />
+            </button>
+          ) : <span style={{ width: 32, height: 32 }} />}
+          <button onClick={handleClose} style={{ width: 32, height: 32, borderRadius: 10, background: 'var(--surface-3)', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 }}>
             <X size={16} color="var(--text-3)" />
           </button>
         </div>
@@ -467,10 +486,6 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
           {/* ── Step 2: Enter username ── */}
           {step === 'username' && p && (
             <div>
-              <button onClick={() => setStep('choose')} style={{ display: 'flex', alignItems: 'center', gap: 6, background: 'none', border: 'none', color: 'var(--text-2)', fontSize: 13, fontWeight: 600, cursor: 'pointer', padding: '0 0 12px' }}>
-                <ArrowRight size={14} style={backIconStyle} /> {t('sl_back')}
-              </button>
-
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
                 <span style={{ width: 40, height: 40, borderRadius: 10, background: p.brandColor, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   <p.icon size={20} color="white" />
@@ -530,10 +545,6 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
           {/* ── Step 2b: OAuth (Instagram / Facebook) ── */}
           {step === 'oauth' && p && (
             <div>
-              <button onClick={() => setStep('choose')} style={{ display: 'flex', alignItems: 'center', gap: 6, background: 'none', border: 'none', color: 'var(--text-2)', fontSize: 13, fontWeight: 600, cursor: 'pointer', padding: '0 0 12px' }}>
-                <ArrowRight size={14} style={backIconStyle} /> {t('sl_back')}
-              </button>
-
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
                 <span style={{ width: 40, height: 40, borderRadius: 10, background: p.brandColor, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   <p.icon size={20} color="white" />
@@ -602,10 +613,6 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
           {/* ── Step 3: Code instructions ── */}
           {step === 'code' && p && (
             <div>
-              <button onClick={() => setStep('choose')} style={{ display: 'flex', alignItems: 'center', gap: 6, background: 'none', border: 'none', color: 'var(--text-2)', fontSize: 13, fontWeight: 600, cursor: 'pointer', padding: '0 0 12px' }}>
-                <ArrowRight size={14} style={backIconStyle} /> {t('sl_back')}
-              </button>
-
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
                 <span style={{ width: 40, height: 40, borderRadius: 10, background: p.brandColor, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   <p.icon size={20} color="white" />
