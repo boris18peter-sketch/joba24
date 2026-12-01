@@ -720,37 +720,48 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
                     )}
                   </div>
 
-                  {/* Step-by-step instructions */}
-                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-2)', marginBottom: 8 }}>{t('sl_what_to_do')}</div>
+                  {/* ── THE STEPS, BIG AND LITERAL ────────────────────────────
+                      Someone doing this for the first time needs to see exactly
+                      what to press, in order, at a size they can read without
+                      squinting. One line per step, the number in front of it,
+                      and a real button to the profile so nobody has to hunt. */}
+                  <div style={{ fontSize: 15, fontWeight: 900, color: 'var(--text-1)', marginBottom: 10 }}>
+                    מה עושים עכשיו
+                  </div>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', background: 'var(--surface-3)', borderRadius: 10, padding: '10px 12px' }}>
-                      <span style={{ width: 24, height: 24, borderRadius: '50%', background: 'var(--brand-primary)', color: 'white', fontSize: 12, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>1</span>
-                      <div style={{ flex: 1 }}>
-                        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)' }}>{t('sl_copy_code')}</div>
+                    {[
+                      'העתק את הקוד שלמעלה',
+                      `פתח את הפרופיל שלך ב${p.label} ולחץ "עריכת פרופיל"`,
+                      'הדבק את הקוד בביו (About) ושמור',
+                      'חזור לכאן ולחץ "אימתתי" — הבדיקה אוטומטית',
+                    ].map((line, i) => (
+                      <div key={i} style={{ display: 'flex', gap: 11, alignItems: 'flex-start', background: 'var(--surface-2)', border: '1px solid var(--border-1)', borderRadius: 12, padding: '12px 14px' }}>
+                        <span style={{ width: 26, height: 26, borderRadius: '50%', background: 'var(--brand-primary)', color: 'white', fontSize: 13, fontWeight: 900, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{i + 1}</span>
+                        <span style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--text-1)', lineHeight: 1.5 }}>{line}</span>
                       </div>
-                    </div>
-                    <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', background: 'var(--surface-3)', borderRadius: 10, padding: '10px 12px' }}>
-                      <span style={{ width: 24, height: 24, borderRadius: '50%', background: 'var(--brand-primary)', color: 'white', fontSize: 12, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>2</span>
-                      <div style={{ flex: 1 }}>
-                        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)' }}>{t('sl_open_platform', { platform: p.label })}</div>
-                        <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 2 }}>{t(p.bioHintKey)}</div>
+                    ))}
+                  </div>
+
+                  <a href={p.editBioUrl} target="_blank" rel="noreferrer"
+                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 10, height: 46, borderRadius: 12, background: 'var(--surface-3)', border: '1px solid var(--border-2)', color: 'var(--text-1)', fontSize: 14, fontWeight: 800, textDecoration: 'none' }}>
+                    {t('sl_edit_profile')} <ExternalLink size={14} />
+                  </a>
+
+                  {/* ── DO NOT REMOVE THE CODE ────────────────────────────────
+                      The code is the only thing the team can check by hand when
+                      the profile cannot be read automatically. A member who
+                      deletes it the moment a scan fails leaves nothing to
+                      verify, so the rule is stated plainly, before the button
+                      that starts the check. */}
+                  <div style={{ display: 'flex', gap: 9, alignItems: 'flex-start', marginTop: 12, padding: '12px 14px', background: 'var(--color-warning-bg)', border: '1px solid var(--color-warning-border)', borderRadius: 12 }}>
+                    <AlertCircle size={16} color="var(--color-warning)" style={{ flexShrink: 0, marginTop: 1 }} />
+                    <div>
+                      <div style={{ fontSize: 13.5, fontWeight: 800, color: '#92400e', lineHeight: 1.45 }}>
+                        אל תמחק את הקוד מהביו
                       </div>
-                    </div>
-                    <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', background: 'var(--surface-3)', borderRadius: 10, padding: '10px 12px' }}>
-                      <span style={{ width: 24, height: 24, borderRadius: '50%', background: 'var(--brand-primary)', color: 'white', fontSize: 12, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>3</span>
-                      <div style={{ flex: 1 }}>
-                        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)' }}>{t('sl_paste_bio')}</div>
-                        <a href={p.editBioUrl} target="_blank" rel="noreferrer"
-                          style={{ display: 'inline-flex', alignItems: 'center', gap: 4, marginTop: 6, fontSize: 12, fontWeight: 700, color: 'var(--brand-primary)', textDecoration: 'none' }}>
-                          {t('sl_edit_profile')} <ExternalLink size={12} />
-                        </a>
-                      </div>
-                    </div>
-                    <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', background: 'var(--surface-3)', borderRadius: 10, padding: '10px 12px' }}>
-                      <span style={{ width: 24, height: 24, borderRadius: '50%', background: 'var(--brand-primary)', color: 'white', fontSize: 12, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>4</span>
-                      <div style={{ flex: 1 }}>
-                        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)' }}>{t('sl_back_and_verify')}</div>
+                      <div style={{ fontSize: 12.5, color: '#b45309', marginTop: 3, lineHeight: 1.5 }}>
+                        גם אם האימות לא עבר מיד. אם נדרש אישור מהצוות, הם מזהים אותך לפי הקוד שבביו — הוא צריך להישאר שם עד שהווי הזהוב יופיע בפרופיל.
                       </div>
                     </div>
                   </div>
@@ -782,15 +793,15 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
                       <div style={{ marginTop: 12, display: 'flex', alignItems: 'flex-start', gap: 8, padding: '12px 14px', background: 'var(--color-success-bg)', border: '1px solid var(--color-success-border)', borderRadius: 12 }}>
                         <CheckCircle size={16} color="var(--color-success)" style={{ flexShrink: 0, marginTop: 1 }} />
                         <span style={{ fontSize: 12.5, color: 'var(--color-success)', lineHeight: 1.5, fontWeight: 700 }}>
-                          הבקשה נשלחה לבדיקה. הווי הזהוב יופיע לאחר אישור הצוות.
+                          הבקשה נשלחה. הצוות יבדוק את הקוד שבביו — אל תמחק אותו עד שהווי הזהוב יופיע בפרופיל.
                         </span>
                       </div>
                     ) : (
                       <div style={{ marginTop: 12, padding: '12px 14px', background: 'var(--surface-3)', border: '1px solid var(--border-1)', borderRadius: 12 }}>
                         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
                           <AlertCircle size={15} color="var(--text-2)" style={{ flexShrink: 0, marginTop: 1 }} />
-                          <span style={{ fontSize: 12, color: 'var(--text-2)', lineHeight: 1.5 }}>
-                            פייסבוק חוסמת קריאה אוטומטית של פרופילים. אפשר לשלוח את הבקשה לבדיקה ידנית של הצוות.
+                          <span style={{ fontSize: 12.5, color: 'var(--text-2)', lineHeight: 1.55 }}>
+                            פייסבוק לא מאפשרת לנו לקרוא את הפרופיל אוטומטית, ולכן הקוד לא זוהה. שלח את הבקשה לבדיקת הצוות, ו<strong>השאר את הקוד בביו</strong> עד שההווי הזהוב יופיע.
                           </span>
                         </div>
                         <button

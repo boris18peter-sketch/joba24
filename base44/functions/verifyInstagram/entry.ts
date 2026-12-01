@@ -478,7 +478,11 @@ export default async function(req) {
     // ── Connect: save username + generate code ──
     if (action === 'connect_code') {
       const clean = normalizeUsername(platform, username);
-      if (!clean || clean.length < 2 || clean.length > 50) {
+      // A pasted LINK can be long (a share/people address runs well past 50
+      // characters), so the ceiling only applies to a bare handle. Without this
+      // a valid link was refused as an invalid username.
+      const isLink = /^https?:\/\//i.test(clean);
+      if (!clean || clean.length < 2 || (!isLink && clean.length > 50) || clean.length > 300) {
         return Response.json({ error: 'שם משתמש לא תקין' }, { status: 400 });
       }
       // ── A NAME IS NOT AN ADDRESS ──────────────────────────────────────────
@@ -547,7 +551,9 @@ export default async function(req) {
         // deny the code. Retrying is a dead end, so the client is told to offer
         // the manual review below instead of an endless "try again".
         manual_review: platform === 'facebook',
-        note: `הקוד ${code} לא נמצא בפרופיל ה${p.label}. ודא ש: (1) העתקת את הקוד לביו, (2) הפרופיל ציבורי, (3) שמרת את השינויים. נסה שוב.`,
+        note: platform === 'facebook'
+          ? `פייסבוק לא מאפשרת קריאה אוטומטית של פרופילים, ולכן הקוד ${code} לא ניתן לזיהוי מהשרת. שלח את הפרופיל לבדיקת הצוות — הקוד נשאר בביו והם מאמתים אותו ידנית.`
+          : `הקוד ${code} לא נמצא בפרופיל ה${p.label}. ודא ש: (1) העתקת את הקוד לביו, (2) הפרופיל ציבורי, (3) שמרת את השינויים. נסה שוב.`,
       });
     }
 
