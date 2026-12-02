@@ -68,7 +68,7 @@ export default function ProfileSubscriptionCard() {
   // read the backend again. This is a RECONCILIATION, not a grant: the backend
   // is idempotent per Apple transaction, so an already-processed period adds 0
   // Jobas. It reuses the app's existing sync path — no new credit logic.
-  const { data: reconciled, isFetching: reconciling } = useQuery({
+  const { data: reconciled } = useQuery({
     queryKey: ['appleSubscriptionReconcile'],
     queryFn: async () => {
       await syncIosSubscriptionEntitlements();
@@ -83,7 +83,6 @@ export default function ProfileSubscriptionCard() {
   });
 
   const entitlement = sub || reconciled || null;
-  const syncing = ios && !entitlement && (isLoading || reconciling);
 
   const status = entitlement?.status;
   const meta = STATUS_META[status] || STATUS_META.unknown;
@@ -138,19 +137,15 @@ export default function ProfileSubscriptionCard() {
     if (!ok) toast.error(t('sub_manage_failed'));
   };
 
-  // Nothing to show: not on iOS and no server-side subscription.
-  if (!ios && !entitlement) return null;
-  if (syncing) {
-    return (
-      <div style={{
-        background: 'var(--brand-card-bg, var(--surface-2))',
-        borderRadius: 14, border: '1px solid var(--border-1)', padding: '14px 16px',
-        display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--text-2)',
-      }}>
-        <Loader2 size={15} className="animate-spin" /> {t('sub_syncing')}
-      </div>
-    );
-  }
+  // ── NO SUBSCRIPTION, NO CARD ──────────────────────────────────────────────
+  // "המנוי שלי" is a statement about a subscription the user HAS. With none, the
+  // section had nothing to say: it rendered an empty state ("אין מנוי פעיל") and
+  // a restore button on every profile, including for people who never had a
+  // subscription at all. It is now absent until there is something to show.
+  //
+  // Nothing is lost by hiding it: restoring runs automatically on launch
+  // (IosIapRecovery), and the credit purchase sheet offers it explicitly.
+  if (!entitlement) return null;
 
   return (
     <div style={{

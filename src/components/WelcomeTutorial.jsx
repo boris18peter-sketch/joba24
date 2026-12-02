@@ -7,6 +7,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles, ArrowLeft, X, Shield, UserCircle2, Plus, Coins, Send } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
 import { getOnboardingTrack } from '@/lib/onboardingTrack';
+import { hasPublishedTask } from '@/lib/firstTaskFlow';
 
 /**
  * WelcomeTutorial — contextual spotlight tutorial.
@@ -151,7 +152,12 @@ export default function WelcomeTutorial() {
     // of the confirmation for the task they had posted a moment earlier.
     // Publishing is exactly what sets this flag (see FirstTaskPublishedFlow), so
     // it is the reliable "has published" signal on the user record.
-    if (me?.first_task_intro_seen) {
+    // `hasPublishedTask()` is the LOCAL, immediate half of that signal: it is
+    // written the moment a publish succeeds, so someone who came in from a
+    // campaign link, signed in and posted a task never meets the tour on the
+    // feed they land on — even though the user record the feed holds is still
+    // the stale snapshot from before the publish.
+    if (me?.first_task_intro_seen || hasPublishedTask()) {
       try { localStorage.setItem(STORAGE_KEY(track), '1'); } catch { /* private mode */ }
       return;
     }
@@ -175,6 +181,10 @@ export default function WelcomeTutorial() {
       // Wait while any overlay (popup/sheet/modal) is open — the tutorial must
       // never appear over a popup. Re-check until the screen is clear, then start.
       if (Date.now() - startedAt > MAX_WAIT) return;
+      // Re-checked on EVERY tick, not only at the start: this loop spends its
+      // time waiting for the post-publish popup to close, and the publish that
+      // happened just before it must not be followed by the tour.
+      if (hasPublishedTask()) return;
       // The gate is the app's own "something else is on screen" signal (a
       // celebration, a bonus, the publish flow), which a plain overlay scan
       // cannot see — the tour used to start on top of those.

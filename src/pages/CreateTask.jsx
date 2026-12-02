@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label';
 import { MapPin, Clock, Zap, CheckSquare, Loader2, Sparkles, Info, AlertTriangle, Save, HelpCircle, Mic, MicOff, ChevronDown, ChevronUp, ChevronRight, X, CreditCard, FileText, Phone, Calendar, ShieldCheck, Eye } from 'lucide-react';
 import SelectionSheet from '@/components/SelectionSheet';
 import { clearTaskDraft } from '@/lib/taskDraft';
+import { markTaskPublished } from '@/lib/firstTaskFlow';
 import AddressAutocomplete from '@/components/AddressAutocomplete';
 import { getRequirementCategories, getActiveRequirements } from '@/lib/requirements';
 import { useVerifyGuard } from '@/hooks/useVerifyGuard';
@@ -716,6 +717,9 @@ export default function CreateTask() {
   // form is restored and the page scrolls straight back to the publish button,
   // so they continue from exactly where they were stopped.
   const [resumePublish, setResumePublish] = useState(false);
+  // Lights the publish bar up for a few seconds after the form is resumed, so
+  // the next tap is unmistakable.
+  const [publishHighlight, setPublishHighlight] = useState(false);
   useEffect(() => {
     if (!isAuthenticated || isEditMode || isRepost) return;
     let saved = null;
@@ -731,11 +735,27 @@ export default function CreateTask() {
   useEffect(() => {
     if (!resumePublish || categoriesLoading) return;
     const timer = setTimeout(() => {
+      // ── TAKE THE PUBLISHER TO THE ACTION ──────────────────────────────────
+      // The publish bar is PINNED under the scroller, so scrolling the bar
+      // itself into view moved nothing at all — the page stayed wherever it was
+      // and the returned publisher had to find the button on their own. It is
+      // the FORM that scrolls: to its bottom, which is where the bar sits, and
+      // then the bar lights up so the one remaining tap is obvious.
+      const scroller = wizardScrollRef.current;
+      if (scroller) scroller.scrollTo({ top: scroller.scrollHeight, behavior: 'smooth' });
       fieldRefs.publishBtn.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setPublishHighlight(true);
       setResumePublish(false);
     }, 400);
     return () => clearTimeout(timer);
   }, [resumePublish, categoriesLoading]);
+
+  // The highlight is a nudge, not a state: it lets go on its own.
+  useEffect(() => {
+    if (!publishHighlight) return;
+    const timer = setTimeout(() => setPublishHighlight(false), 6000);
+    return () => clearTimeout(timer);
+  }, [publishHighlight]);
 
   // Auto-save draft on form change (debounced 1s)
   useEffect(() => {
@@ -1251,6 +1271,9 @@ export default function CreateTask() {
     toast.success(t('ct_publish_ok'));
     // Published: there is no unfinished draft left to be nudged about.
     clearTaskDraft();
+    // …and this person has now used the control the welcome tour explains, so
+    // the tour must not open on the feed they are about to land on.
+    markTaskPublished();
     if (created?.id) {
       setSearchingTaskId(created.id);
       setSearchingTaskTitle(autoTitle);
@@ -1390,6 +1413,9 @@ export default function CreateTask() {
       submittingRef.current = false;
       localStorage.removeItem(DRAFT_KEY);
       localStorage.removeItem(STEP_KEY);
+      // Same signal as the form path: this publisher has published, so the
+      // welcome tour must not follow them to the feed.
+      markTaskPublished();
       // Publisher funnel — KEY CONVERSION (chat-composer publish path).
       trackEvent(
         'task_published',
@@ -2394,7 +2420,13 @@ export default function CreateTask() {
           the screen. Same handler, same validation, same double-publish guard —
           only its position changed. */}
       {(!isSliderForm || stepIdx === wizardTotal - 1) && (
-        <div ref={fieldRefs.publishBtn} style={{ flexShrink: 0, background: 'var(--pub-bg)', borderTop: '1px solid var(--pub-border)', padding: '2px 16px max(8px, env(safe-area-inset-bottom))' }}>
+        <div ref={fieldRefs.publishBtn} style={{
+          flexShrink: 0,
+          background: publishHighlight ? 'var(--brand-primary-light)' : 'var(--pub-bg)',
+          borderTop: '1px solid var(--pub-border)',
+          padding: '2px 16px max(8px, env(safe-area-inset-bottom))',
+          ...(publishHighlight ? { animation: 'newTaskGlow 1.4s ease-in-out 4' } : {}),
+        }}>
           {!isEditMode && (
             <button
               type="button"

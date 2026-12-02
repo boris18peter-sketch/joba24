@@ -49,3 +49,28 @@ export function onFirstTaskFlow(handler) {
   window.addEventListener(EVENT, handler);
   return () => window.removeEventListener(EVENT, handler);
 }
+
+// ── "THIS PERSON HAS ALREADY PUBLISHED" — A DURABLE LOCAL SIGNAL ────────────
+// Someone who has just published a task must never be shown the welcome tour:
+// they have already used the very control it explains, and it was landing on
+// top of the confirmation for the task they had posted seconds earlier.
+//
+// The server flag (first_task_intro_seen) is written when the flow's popup
+// OPENS, which can be several seconds after the feed and the tour's detection
+// loop are already alive — and the auth user object the feed holds is a
+// snapshot that does not refresh itself. So the tour read a stale record and
+// opened anyway.
+//
+// This marker is written at the instant the publish SUCCEEDS, in the same
+// session, before the navigation to the feed — so the very first check the
+// tour makes already sees it, with no round-trip and no dependence on any
+// cached user object.
+const PUBLISHED_KEY = 'joba24_has_published';
+
+export function markTaskPublished() {
+  try { localStorage.setItem(PUBLISHED_KEY, '1'); } catch { /* private mode */ }
+}
+
+export function hasPublishedTask() {
+  try { return localStorage.getItem(PUBLISHED_KEY) === '1'; } catch { return false; }
+}

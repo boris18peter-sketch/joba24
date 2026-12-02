@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import { base44 } from '@/api/base44Client';
 import { fetchApplicantStats } from '@/lib/publicTasks';
@@ -91,6 +92,19 @@ export default function RadarScreen({ taskId, taskTitle, taskPrice, taskCategory
     onNavigate?.();
     navigate(`/?newTaskId=${taskId}`);
   };
+
+  // ── THE FACES ARE ALWAYS CURRENT ──────────────────────────────────────────
+  // The pool is shared and cached for five minutes (the publish form's avatar
+  // row reads the same key). Opening the scanner straight after publishing
+  // therefore re-used whatever snapshot the form had fetched minutes earlier,
+  // so a professional who had just changed their photo still appeared with the
+  // old one — in the one moment the publisher is looking at those faces as the
+  // answer to "who will actually come?". The pool is refreshed as the scanner
+  // opens, so what is drawn is who those professionals are NOW.
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    queryClient.invalidateQueries({ queryKey: ['workerPool'] });
+  }, [queryClient]);
 
   const { count: categoryWorkerCount } = useWorkerStats(effectiveCategory, null);
   const faces = useWorkerFaces(effectiveCategory);
