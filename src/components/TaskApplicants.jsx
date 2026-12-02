@@ -11,6 +11,7 @@ import { invalidateTaskCaches } from '@/lib/taskSync';
 import { isUserVerified, hasSocialVerified } from '@/lib/utils';
 import { trackEvent } from '@/lib/analytics';
 import { useLanguage } from '@/lib/LanguageContext';
+import { escapeHtml } from '@/lib/safeHtml';
 import { selectTask, patchTaskCache } from '@/lib/taskCache';
 import { dispatchTaskTransition } from '@/lib/taskTransition';
 import { useUserProfiles } from '@/hooks/useUserProfiles';
@@ -269,7 +270,7 @@ export default function TaskApplicants({ task, onApprove }) {
             <div style={{ textAlign: 'center', marginBottom: 20 }}>
               <div style={{ fontSize: 40, marginBottom: 10 }}>🚫</div>
               <div style={{ fontSize: 18, fontWeight: 900, color: 'var(--text-1)', marginBottom: 8 }}>{t('ta_cancel_worker_title')}</div>
-              <div style={{ fontSize: 14, color: 'var(--text-2)', lineHeight: 1.6 }} dangerouslySetInnerHTML={{ __html: t('ta_cancel_worker_body', { name: approvedApp ? nameOf(approvedApp.worker_id, approvedApp.worker_name) : '' }) }} />
+              <div style={{ fontSize: 14, color: 'var(--text-2)', lineHeight: 1.6 }} dangerouslySetInnerHTML={{ __html: t('ta_cancel_worker_body', { name: escapeHtml(approvedApp ? nameOf(approvedApp.worker_id, approvedApp.worker_name) : '') }) }} />
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <button

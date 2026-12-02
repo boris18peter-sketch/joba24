@@ -5,6 +5,7 @@ import { base44 } from '@/api/base44Client';
 import { Trash2, AlertTriangle, Loader2, Shield } from 'lucide-react';
 import LoginPromptModal from '@/components/LoginPromptModal';
 import { useLanguage } from '@/lib/LanguageContext';
+import { escapeHtml } from '@/lib/safeHtml';
 
 export default function AccountDeletionRequest() {
   const { t, isRTL } = useLanguage();
@@ -66,7 +67,7 @@ export default function AccountDeletionRequest() {
                 <AlertTriangle size={30} color="#dc2626" />
               </div>
               <h3 style={{ fontSize: 17, fontWeight: 900, color: '#0f1e40', margin: '0 0 8px' }}>{t('delete_account')}</h3>
-              <p style={{ fontSize: 13, color: '#64748b', lineHeight: 1.6, margin: '0 0 16px' }} dangerouslySetInnerHTML={{ __html: t('adr_warning_body', { email: user?.email }) }} />
+              <p style={{ fontSize: 13, color: '#64748b', lineHeight: 1.6, margin: '0 0 16px' }} dangerouslySetInnerHTML={{ __html: t('adr_warning_body', { email: escapeHtml(user?.email) }) }} />
 
               {/* What gets deleted */}
               <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 12, padding: '12px 14px', textAlign: 'right', marginBottom: 10 }}>

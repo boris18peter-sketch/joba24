@@ -2,6 +2,7 @@ import { createPortal } from 'react-dom';
 import { Loader2, Trash2 } from 'lucide-react';
 import PopupClose from '@/components/ui/PopupClose';
 import { useLanguage } from '@/lib/LanguageContext';
+import { escapeHtml } from '@/lib/safeHtml';
 
 export default function CancelTaskConfirmModal({ task, onConfirm, onClose, isLoading }) {
   const { t, isRTL } = useLanguage();
@@ -43,7 +44,7 @@ export default function CancelTaskConfirmModal({ task, onConfirm, onClose, isLoa
             <Trash2 size={32} color="#dc2626" strokeWidth={1.8} />
           </div>
           <div style={{ fontSize: 22, fontWeight: 900, color: 'var(--text-1)', marginBottom: 10 }}>{t('ccm_title')}</div>
-          <div style={{ fontSize: 14, color: 'var(--text-2)', lineHeight: 1.7 }} dangerouslySetInnerHTML={{ __html: t('ccm_body', { title: task.title }) }} />
+          <div style={{ fontSize: 14, color: 'var(--text-2)', lineHeight: 1.7 }} dangerouslySetInnerHTML={{ __html: t('ccm_body', { title: escapeHtml(task.title) }) }} />
         </div>
 
         {/* Warning box */}

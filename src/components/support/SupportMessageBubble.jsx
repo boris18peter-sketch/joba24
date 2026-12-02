@@ -3,20 +3,36 @@ import { useLanguage } from '@/lib/LanguageContext';
 const AUDIO_RE = /voice_message|\.(webm|mp3|wav|m4a|ogg|oga)$/i;
 const VIDEO_RE = /\.(mp4|mov|avi|mkv)$/i;
 
-function MessageMedia({ url }) {
-  if (AUDIO_RE.test(url)) {
-    return <audio src={url} controls style={{ width: 210, height: 38, outline: 'none' }} />;
+// A support message's media URLs are written by whoever sent the message, so
+// they are untrusted: only http(s) is ever rendered or opened. A javascript: or
+// data: URL is dropped instead of being handed to the browser, which is what
+// stopped an attacker-chosen URL from running in a support agent's session.
+function httpUrl(url) {
+  try {
+    const parsed = new URL(String(url), window.location.origin);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : null;
+  } catch {
+    return null;
   }
-  if (VIDEO_RE.test(url)) {
-    return <video src={url} controls style={{ width: 200, borderRadius: 12, display: 'block' }} />;
+}
+
+function MessageMedia({ url }) {
+  const safeUrl = httpUrl(url);
+  if (!safeUrl) return null;
+  if (AUDIO_RE.test(safeUrl)) {
+    return <audio src={safeUrl} controls style={{ width: 210, height: 38, outline: 'none' }} />;
+  }
+  if (VIDEO_RE.test(safeUrl)) {
+    return <video src={safeUrl} controls style={{ width: 200, borderRadius: 12, display: 'block' }} />;
   }
   return (
-    <img
-      src={url}
-      alt=""
-      onClick={() => window.open(url, '_blank')}
-      style={{ maxWidth: 200, borderRadius: 12, cursor: 'pointer', display: 'block' }}
-    />
+    <a href={safeUrl} target="_blank" rel="noopener noreferrer" style={{ display: 'block' }}>
+      <img
+        src={safeUrl}
+        alt=""
+        style={{ maxWidth: 200, borderRadius: 12, cursor: 'pointer', display: 'block' }}
+      />
+    </a>
   );
 }
 
