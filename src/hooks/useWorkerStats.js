@@ -4,6 +4,7 @@ import { base44 } from '@/api/base44Client';
 import { useWorkerPool } from '@/hooks/useWorkerPool';
 import { useBrandCategories } from '@/lib/brand/brandCategories';
 import { countWorkers } from '@/lib/workerCounts';
+import { useAuth } from '@/lib/AuthContext';
 
 /**
  * useWorkerStatsData — the pre-aggregated worker counts record.
@@ -44,16 +45,20 @@ export function useWorkerStatsData() {
 export function useWorkerStats(category, city) {
   const { data: pool = [] } = useWorkerPool();
   const { globalMap } = useBrandCategories();
+  // Someone who both publishes and works must not be counted as one of the
+  // professionals available to answer his own task — neither in the publish
+  // form's line nor in the post-publish scan.
+  const { user: me } = useAuth();
 
   const hasCategory = !!category;
   const hasCity = !!city;
 
   const count = useMemo(
-    () => countWorkers(pool, globalMap, {
+    () => countWorkers(me?.id ? pool.filter((u) => u.id !== me.id) : pool, globalMap, {
       category: hasCategory ? category : null,
       city: hasCity ? city : null,
     }),
-    [pool, globalMap, hasCategory, category, hasCity, city]
+    [pool, globalMap, hasCategory, category, hasCity, city, me?.id]
   );
 
   return { count, hasCategory, hasCity };

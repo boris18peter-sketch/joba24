@@ -1,6 +1,7 @@
 import { useBrandCategories } from '@/lib/brand/brandCategories';
 import { categoryMatches } from '@/lib/brand/categoryTree';
 import { useWorkerPool } from '@/hooks/useWorkerPool';
+import { useAuth } from '@/lib/AuthContext';
 
 const CATEGORY_EMOJI = {
   plumbing: '🔧', electricity: '⚡', gardening: '🌿', cleaning: '🧹',
@@ -25,6 +26,9 @@ function useWorkerCount(category, city) {
   // The public pool, not the User entity — a count that vanishes for a signed-out
   // visitor is a count that vanishes exactly when it is most persuasive.
   const { data: allUsers = [] } = useWorkerPool();
+  // The publisher is not a candidate for his own task, even when his profile
+  // says he works in this trade.
+  const { user: me } = useAuth();
 
   if (!category || !city || !allUsers.length) return null;
 
@@ -32,6 +36,7 @@ function useWorkerCount(category, city) {
   const cityNorm = city.split(',')[0].trim().toLowerCase();
 
   const count = allUsers.filter(u => {
+    if (u.id === me?.id) return false;
     if (!u.preferred_categories?.length) return false;
     // Ancestor-aware, exactly like the feed and instant matching: a worker who
     // put a whole trade on their profile ("אינסטלציה") counts for every service

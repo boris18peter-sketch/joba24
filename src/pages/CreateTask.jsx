@@ -734,20 +734,28 @@ export default function CreateTask() {
 
   useEffect(() => {
     if (!resumePublish || categoriesLoading) return;
-    const timer = setTimeout(() => {
-      // ── TAKE THE PUBLISHER TO THE ACTION ──────────────────────────────────
-      // The publish bar is PINNED under the scroller, so scrolling the bar
-      // itself into view moved nothing at all — the page stayed wherever it was
-      // and the returned publisher had to find the button on their own. It is
-      // the FORM that scrolls: to its bottom, which is where the bar sits, and
-      // then the bar lights up so the one remaining tap is obvious.
+    // ── ALL THE WAY TO THE END OF THE FORM ──────────────────────────────────
+    // The publish bar is PINNED under the scroller, so scrolling the bar itself
+    // into view moved nothing. It is the FORM that scrolls — and it has to reach
+    // its very bottom, where the contact-phone section is, because the publish
+    // bar sits directly under that section. The restored form grows a beat after
+    // the state lands (sections render, the address and category blocks fill in),
+    // so the height measured at that instant is short; the second pass lands on
+    // the real bottom.
+    const toBottom = () => {
       const scroller = wizardScrollRef.current;
       if (scroller) scroller.scrollTo({ top: scroller.scrollHeight, behavior: 'smooth' });
-      fieldRefs.publishBtn.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+    const timer = setTimeout(() => {
+      // The step-by-step form shows the action bar only on its LAST step, so
+      // coming back to it has to land on that step for the button to exist.
+      if (isSliderForm && wizardTotal > 1) setStepIdx(wizardTotal - 1);
+      toBottom();
       setPublishHighlight(true);
       setResumePublish(false);
     }, 400);
-    return () => clearTimeout(timer);
+    const again = setTimeout(toBottom, 1000);
+    return () => { clearTimeout(timer); clearTimeout(again); };
   }, [resumePublish, categoriesLoading]);
 
   // The highlight is a nudge, not a state: it lets go on its own.
@@ -2420,13 +2428,7 @@ export default function CreateTask() {
           the screen. Same handler, same validation, same double-publish guard —
           only its position changed. */}
       {(!isSliderForm || stepIdx === wizardTotal - 1) && (
-        <div ref={fieldRefs.publishBtn} style={{
-          flexShrink: 0,
-          background: publishHighlight ? 'var(--brand-primary-light)' : 'var(--pub-bg)',
-          borderTop: '1px solid var(--pub-border)',
-          padding: '2px 16px max(8px, env(safe-area-inset-bottom))',
-          ...(publishHighlight ? { animation: 'newTaskGlow 1.4s ease-in-out 4' } : {}),
-        }}>
+        <div ref={fieldRefs.publishBtn} style={{ flexShrink: 0, background: 'var(--pub-bg)', borderTop: '1px solid var(--pub-border)', padding: '2px 16px max(8px, env(safe-area-inset-bottom))' }}>
           {!isEditMode && (
             <button
               type="button"
@@ -2448,6 +2450,10 @@ export default function CreateTask() {
               boxShadow: '0 3px 10px rgba(26,111,212,0.16)',
               display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
               WebkitTapHighlightColor: 'transparent',
+              // The nudge after a sign-in lands on the BUTTON itself. Tinting the
+              // whole bar only said "something in this strip", while the one thing
+              // that finishes the task is this button.
+              ...(publishHighlight ? { animation: 'newTaskGlow 1.4s ease-in-out 4' } : {}),
             }}
           >
             {loading

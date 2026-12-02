@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useBrandCategories } from '@/lib/brand/brandCategories';
 import { categoryMatches } from '@/lib/brand/categoryTree';
 import { useWorkerPool } from '@/hooks/useWorkerPool';
+import { useAuth } from '@/lib/AuthContext';
 
 /**
  * LiveWorkerAvatars — the overlapping stack of REAL professionals who work in
@@ -38,6 +39,9 @@ export default function LiveWorkerAvatars({ category }) {
   // Read through the public pool, never the User entity: this row has to be
   // there for a visitor who is not signed in.
   const { data: pool = [] } = useWorkerPool();
+  // One account is often both a publisher and a professional: the publisher must
+  // never be shown himself as one of the people who will answer his own task.
+  const { user: me } = useAuth();
 
   const workers = useMemo(() => {
     if (!category) return [];
@@ -49,8 +53,10 @@ export default function LiveWorkerAvatars({ category }) {
     // so the faces shown are the ones most likely to answer today.
     const matches = (key) =>
       categoryMatches(category, key, globalMap) || categoryMatches(key, category, globalMap);
-    return pool.filter((u) => u.profile_photo && (u.preferred_categories || []).some(matches));
-  }, [pool, category, globalMap]);
+    return pool.filter((u) => u.profile_photo
+      && u.id !== me?.id
+      && (u.preferred_categories || []).some(matches));
+  }, [pool, category, globalMap, me?.id]);
 
   if (!workers.length) return null;
 
