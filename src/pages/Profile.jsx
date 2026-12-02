@@ -14,7 +14,7 @@ import TrustCard from '@/components/TrustCard';
 import SubscriptionManager from '@/components/credits/SubscriptionManager';
 import SocialLinksSection from '@/components/SocialLinksSection';
 import ProfileSubscriptionCard from '@/components/profile/ProfileSubscriptionCard';
-import ReviewsHistoryList from '@/components/profile/ReviewsHistoryList';
+import HistorySheet from '@/components/profile/HistorySheet';
 import ProfileMediaGallery from '@/components/ProfileMediaGallery';
 import ProfileStatsPill from '@/components/profile/ProfileStatsPill';
 import ProfileAvatar from '@/components/profile/ProfileAvatar';
@@ -324,31 +324,19 @@ export default function Profile() {
         </div>
       </div>
 
-      {/* Unified History & Reviews Sheet */}
-      {showUnifiedHistory && createPortal(
-        <div style={{ position: 'fixed', inset: 0, zIndex: 9999, background: 'var(--overlay-bg)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }} onClick={() => setShowUnifiedHistory(false)}>
-          <div className="j-modal-surface" style={{ background: 'var(--brand-modal-bg, var(--surface-2))', borderRadius: 'var(--brand-modal-radius, 24px) var(--brand-modal-radius, 24px) 0 0', width: '100%', maxWidth: 480, maxHeight: '82vh', display: 'flex', flexDirection: 'column' }} onClick={e => e.stopPropagation()}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '18px 20px 12px', borderBottom: '1px solid var(--border-1)' }}>
-              <span style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-1)' }}>{t('pr_history_reviews')}</span>
-              <button onClick={() => setShowUnifiedHistory(false)} style={{ width: 32, height: 32, borderRadius: 10, background: 'var(--surface-3)', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <X size={16} color="var(--text-2)" />
-              </button>
-            </div>
-            <div style={{ overflowY: 'auto', padding: '16px 20px 32px', display: 'flex', flexDirection: 'column', gap: 18 }} dir="rtl">
-              {/* ONE list — reviews, and completed work that has no review yet.
-                  Two blocks used to show the same review twice. */}
-              <ReviewsHistoryList
-                reviews={reviews}
-                tasks={[...workerTasks, ...postedTasks]}
-                rating={rating}
-                scope={scope}
-                onTaskClick={openTaskSheet}
-              />
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
+      {/* Unified History & Reviews Sheet — one shared component, so this sheet
+          and the public profile's are always the same sheet. */}
+      <HistorySheet
+        open={showUnifiedHistory}
+        onClose={() => setShowUnifiedHistory(false)}
+        reviews={reviews}
+        tasks={[...workerTasks, ...postedTasks]}
+        profileUserId={me?.id}
+        rating={rating}
+        scope={scope}
+        onTaskClick={openTaskSheet}
+        showRoleTabs={completedCount > 0 && postedCount > 0}
+      />
 
       {/* Delete Confirm Sheet */}
       {showDeleteConfirm && createPortal(

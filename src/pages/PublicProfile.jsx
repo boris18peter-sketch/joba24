@@ -1,15 +1,14 @@
 import { useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { fetchPublicTasks } from '@/lib/publicTasks';
-import { MapPin, FileText, ChevronLeft, Loader2, Clock, X, Phone, Instagram, Facebook, Music2, ShieldCheck, Link2, SearchX } from 'lucide-react';
+import { FileText, ChevronLeft, Loader2, Clock, Phone, Instagram, Facebook, Music2, ShieldCheck, Link2, SearchX } from 'lucide-react';
 import VerifiedBadge from '@/components/VerifiedBadge';
 import GoldBadge from '@/components/GoldBadge';
 import TrustCard from '@/components/TrustCard';
 import ProfileMediaGallery from '@/components/ProfileMediaGallery';
-import ReviewsHistoryList from '@/components/profile/ReviewsHistoryList';
+import HistorySheet from '@/components/profile/HistorySheet';
 import ProfileStatsPill from '@/components/profile/ProfileStatsPill';
 import ProfileAvatar from '@/components/profile/ProfileAvatar';
 import ProfileAboutCard from '@/components/profile/ProfileAboutCard';
@@ -45,12 +44,12 @@ export default function PublicProfile() {
 
   const { data: completedTasks = [] } = useQuery({
     queryKey: ['publicTasks', userId],
-    queryFn: () => fetchPublicTasks({ mode: 'userCompleted', userId, role: 'worker', limit: 20 }),
+    queryFn: () => fetchPublicTasks({ mode: 'userCompleted', userId, role: 'worker', limit: 50 }),
     enabled: !!userId,
   });
   const { data: postedTasks = [] } = useQuery({
     queryKey: ['publicPostedTasks', userId],
-    queryFn: () => fetchPublicTasks({ mode: 'userCompleted', userId, role: 'client', limit: 20 }),
+    queryFn: () => fetchPublicTasks({ mode: 'userCompleted', userId, role: 'client', limit: 50 }),
     enabled: !!userId,
   });
 
@@ -286,30 +285,17 @@ export default function PublicProfile() {
         <div style={{ height: 16 }} />
       </div>
 
-      {/* Unified History Sheet */}
-      {showUnifiedHistory && createPortal(
-        <div style={{ position: 'fixed', inset: 0, zIndex: 9999, background: 'var(--overlay-bg)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }} onClick={() => setShowUnifiedHistory(false)}>
-          <div className="j-modal-surface" style={{ background: 'var(--brand-modal-bg, var(--surface-2))', borderRadius: 'var(--brand-modal-radius, 24px) var(--brand-modal-radius, 24px) 0 0', width: '100%', maxWidth: 480, maxHeight: '82vh', display: 'flex', flexDirection: 'column' }} onClick={e => e.stopPropagation()}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '18px 20px 12px', borderBottom: '1px solid var(--border-1)' }}>
-              <span style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-1)' }}>{t('pr_history_reviews')}</span>
-              <button onClick={() => setShowUnifiedHistory(false)} style={{ width: 32, height: 32, borderRadius: 10, background: 'var(--surface-3)', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <X size={16} color="var(--text-2)" />
-              </button>
-            </div>
-            <div style={{ overflowY: 'auto', padding: '16px 20px 32px', display: 'flex', flexDirection: 'column', gap: 18 }} dir="rtl">
-              {/* ONE list — the same component the personal profile uses, so the
-                  two never drift apart again. */}
-              <ReviewsHistoryList
-                reviews={reviews}
-                tasks={[...completedTasks, ...postedTasks]}
-                rating={liveRating}
-                scope={scope}
-              />
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
+      {/* Unified History Sheet — the SAME component the personal profile uses. */}
+      <HistorySheet
+        open={showUnifiedHistory}
+        onClose={() => setShowUnifiedHistory(false)}
+        reviews={reviews}
+        tasks={[...completedTasks, ...postedTasks]}
+        profileUserId={userId}
+        rating={liveRating}
+        scope={scope}
+        showRoleTabs={completedCount > 0 && postedCount > 0}
+      />
     </div>
   );
 }

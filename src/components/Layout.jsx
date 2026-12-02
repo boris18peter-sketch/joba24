@@ -677,18 +677,37 @@ export default function Layout() {
   useEffect(() => {
     if (!isAuthenticated || !me?.id) return undefined;
     let alive = true;
+    let timer = null;
     const seed = async () => {
-      const unread = await base44.entities.ChatMessage.filter(
-        { recipient_id: me.id, read: false }, '-created_date', 50
-      ).catch(() => null);
-      if (!alive || !Array.isArray(unread)) return;
-      if (location.pathname !== '/chats') setUnreadMessages(unread.length);
+      // COUNT, not a 50-record page: the badge must be the real number, not the
+      // number that happened to fit in one page.
+      const unread = await base44.entities.ChatMessage
+        .count({ recipient_id: me.id, read: false })
+        .catch(() => null);
+      if (!alive || typeof unread !== 'number') return;
+      setUnreadMessages(location.pathname === '/chats' ? 0 : unread);
     };
+    const schedule = () => { clearTimeout(timer); timer = setTimeout(seed, 400); };
+
     seed();
-    const onWake = () => { if (document.visibilityState === 'visible') seed(); };
+
+    // ── READING IS WHAT LOWERS THE BADGE ─────────────────────────────────────
+    // Only a create ever moved this number, so a message the member had just
+    // read kept its badge on the tab until the next navigation. A read receipt
+    // is exactly the event that should take it away, and the re-count is
+    // debounced because opening a thread writes one receipt per message.
+    const unsub = base44.entities.ChatMessage.subscribe((event) => {
+      if (event.type !== 'update' || !event.data) return;
+      if (event.data.recipient_id !== me.id) return;
+      schedule();
+    });
+
+    const onWake = () => { if (document.visibilityState === 'visible') schedule(); };
     document.addEventListener('visibilitychange', onWake);
     return () => {
       alive = false;
+      clearTimeout(timer);
+      unsub?.();
       document.removeEventListener('visibilitychange', onWake);
     };
   }, [isAuthenticated, me?.id, location.pathname]);
@@ -1000,7 +1019,9 @@ export default function Layout() {
     { to: '/', icon: Home, label: navLabel('nav_feed_short') },
     { to: '/map', icon: Map, label: navLabel('nav_map_short') },
     { to: '/create-task', icon: Plus, label: t('nav_create_short'), primary: true },
-    { to: '/chats', icon: MessageCircle, label: navLabel('nav_chats_short'), badge: unreadMessages },
+    // Inside the inbox the per-conversation badges carry this, so the tab shows
+    // no badge of its own while the member is already looking at the list.
+    { to: '/chats', icon: MessageCircle, label: navLabel('nav_chats_short'), badge: location.pathname === '/chats' ? 0 : unreadMessages },
     { to: '/profile', icon: User, label: navLabel('nav_profile_short') },
   ];
 

@@ -109,6 +109,32 @@ export default function ChatInbox() {
     refetchOnWindowFocus: false,
   });
 
+  // ── EVERY UNREAD MESSAGE GETS ITS ROW ─────────────────────────────────────
+  // The task lists above are windows (50 records each). An unread message on a
+  // task outside those windows was counted by the chat badge but had no row
+  // here — a badge with nothing behind it, and no way to clear it. The tasks
+  // behind the member's unread messages are always loaded, so the row and its
+  // per-conversation badge always exist.
+  const { data: unreadMsgs = [] } = useQuery({
+    queryKey: ['unreadChatMessages', me?.id],
+    queryFn: () => base44.entities.ChatMessage.filter({ recipient_id: me.id, read: false }, '-created_date', 50),
+    enabled: !!me?.id,
+    staleTime: 15000,
+    refetchOnWindowFocus: false,
+  });
+  const unreadTaskIds = useMemo(
+    () => [...new Set(unreadMsgs.map((m) => m.task_id).filter(Boolean))],
+    [unreadMsgs],
+  );
+  const unreadTaskIdsKey = unreadTaskIds.join(',');
+  const { data: unreadTasks = [] } = useQuery({
+    queryKey: ['unreadChatTasks', me?.id, unreadTaskIdsKey],
+    queryFn: () => base44.entities.Task.filter({ id: { $in: unreadTaskIds } }),
+    enabled: !!me?.id && unreadTaskIds.length > 0,
+    staleTime: 15000,
+    refetchOnWindowFocus: false,
+  });
+
   const { data: supportMsgs = [] } = useQuery({
     queryKey: ['supportMsgs', me?.id],
     queryFn: () => base44.entities.SupportMessage.filter({ user_id: me.id }, '-created_date', 50),
@@ -120,9 +146,9 @@ export default function ChatInbox() {
   // Merge and deduplicate — includes tasks the worker applied to (not yet approved)
   const allTasks = useMemo(() => {
     const map = {};
-    [...workerTasks, ...clientTasks, ...appliedTasks].forEach(t => { map[t.id] = t; });
+    [...workerTasks, ...clientTasks, ...appliedTasks, ...unreadTasks].forEach(t => { map[t.id] = t; });
     return Object.values(map).sort((a, b) => new Date(b.updated_date) - new Date(a.updated_date));
-  }, [workerTasks, clientTasks, appliedTasks]);
+  }, [workerTasks, clientTasks, appliedTasks, unreadTasks]);
 
   const taskIds = useMemo(() => allTasks.map(t => t.id), [allTasks]);
   const taskIdsKey = useMemo(() => [...taskIds].sort().join(','), [taskIds]);
