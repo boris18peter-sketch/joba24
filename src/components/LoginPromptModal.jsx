@@ -2,7 +2,7 @@ import { createPortal } from 'react-dom';
 import { useState, useEffect } from 'react';
 import { X, Mail, ArrowLeft, Loader2 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
-import { completeNativeAuth, pollHandshakeToken } from '@/lib/nativeAuthComplete';
+import { beginHandshake, completeNativeAuth, pollHandshakeToken } from '@/lib/nativeAuthComplete';
 import { Capacitor } from '@capacitor/core';
 import { Browser } from '@capacitor/browser';
 import { isNativeLike, openExternalBrowser } from '@/lib/nativeEnv';
@@ -276,8 +276,9 @@ function WaitingForAuthScreen({ onCancel, loginUrl }) {
     const poll = async () => {
       if (stopped) return;
       const sid = localStorage.getItem('joba24_auth_sid');
-      if (!sid) return;
-      const token = await pollHandshakeToken(sid);
+      const key = localStorage.getItem('joba24_auth_key');
+      if (!sid || !key) return;
+      const token = await pollHandshakeToken(sid, key);
       if (token) {
         completeNativeAuth(token);
         return;
@@ -380,6 +381,7 @@ export default function LoginPromptModal({ onLogin, onClose, onGuest, type = 'ap
   // Cancel the waiting state — clears the sid so the background poller stops.
   const handleCancelAuth = () => {
     localStorage.removeItem('joba24_auth_sid');
+    localStorage.removeItem('joba24_auth_key');
     setWaitingForAuth(false);
   };
 
@@ -387,6 +389,7 @@ export default function LoginPromptModal({ onLogin, onClose, onGuest, type = 'ap
   // background poller (NativeAuthListener) stops polling for a token.
   const handleClose = () => {
     localStorage.removeItem('joba24_auth_sid');
+    localStorage.removeItem('joba24_auth_key');
     onClose();
   };
 
@@ -438,7 +441,7 @@ export default function LoginPromptModal({ onLogin, onClose, onGuest, type = 'ap
     return url;
   };
 
-  const openOAuth = (provider) => {
+  const openOAuth = async (provider) => {
     const isNative = isNativeLike();
     const providerPath = provider === 'google' ? '' : `/${provider}`;
     const authBase = isNative ? PROD_BASE_URL : (appParams.appBaseUrl || '');
@@ -479,7 +482,15 @@ export default function LoginPromptModal({ onLogin, onClose, onGuest, type = 'ap
     // No AndroidManifest intent-filter is required.
     if (isNative) {
       const sid = 'hs_' + Date.now() + '_' + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+      // The poll key is this device's own proof that it started the handshake.
+      // It lives in localStorage and is NEVER put in a URL, so a sid that leaks
+      // from the login URL can neither collect the token nor plant one.
+      const pollKey = 'hk_' + Date.now() + '_' + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
       localStorage.setItem('joba24_auth_sid', sid);
+      localStorage.setItem('joba24_auth_key', pollKey);
+      // Register the handshake before the browser opens: the server will only
+      // store a token for a sid it was told about by this device.
+      await beginHandshake(sid, pollKey);
       // from_url MUST be on the Base44 canonical domain (appBaseUrl = joba24.base44.app),
       // NOT on the joba24.com custom domain. The Base44 OAuth backend only honors
       // same-domain from_url values — a joba24.com from_url is rejected and the

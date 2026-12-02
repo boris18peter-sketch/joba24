@@ -797,7 +797,7 @@ function TaskCard({ task, myApp, currentUserId, workerName, badges, viewOnly, is
             )
           ) : (
             <>
-              {!viewOnly && !hasActiveApp && task.created_by !== currentUserId && (
+              {!viewOnly && !hasActiveApp && task.created_by_id !== currentUserId && (
                 <button
                   id={task._isFirstCard ? 'onboarding-apply-btn' : undefined}
                   onPointerDown={e => { e.stopPropagation(); setApplyPressed(true); }}

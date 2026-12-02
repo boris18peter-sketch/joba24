@@ -31,8 +31,11 @@ export default function NativeAuthListener() {
     const pollOnce = async () => {
       if (stopped) return;
       const sid = localStorage.getItem('joba24_auth_sid');
-      if (!sid) return;
-      const token = await pollHandshakeToken(sid);
+      // The key is what proves this device started the login; the sid alone
+      // (which travels in the OAuth URL) is worthless to the server.
+      const key = localStorage.getItem('joba24_auth_key');
+      if (!sid || !key) return;
+      const token = await pollHandshakeToken(sid, key);
       if (token) applyToken(token);
     };
 

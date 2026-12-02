@@ -3,12 +3,17 @@ import { X, Download, Loader2, Share } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { downloadHtmlInvoice } from '@/lib/utils';
+import { sanitizeHtml } from '@/lib/safeHtml';
 
 export default function InvoiceViewModal({ invoiceHtml, onClose }) {
   const [downloading, setDownloading] = useState(false);
+  // The invoice is stored on a Task that both parties can write to, so it is
+  // sanitised on the way IN — every stored invoice, old or new, is cleaned
+  // before a single byte of it reaches the DOM.
+  const safeHtml = sanitizeHtml(invoiceHtml);
   const handleDownload = async () => {
     setDownloading(true);
-    const ok = await downloadHtmlInvoice('חשבונית.html', invoiceHtml);
+    const ok = await downloadHtmlInvoice('חשבונית.html', safeHtml);
     setDownloading(false);
     if (!ok) toast.error('לא ניתן לשמור את החשבונית בסביבה זו — ניתן לצלם מסך או לפתוח בדפדפן');
   };
@@ -42,7 +47,7 @@ export default function InvoiceViewModal({ invoiceHtml, onClose }) {
         {/* Invoice content */}
         <div
           style={{ flex: 1, overflowY: 'auto', padding: '0 20px', paddingBottom: 'max(24px, env(safe-area-inset-bottom))' }}
-          dangerouslySetInnerHTML={{ __html: invoiceHtml }}
+          dangerouslySetInnerHTML={{ __html: safeHtml }}
         />
       </div>
     </div>,

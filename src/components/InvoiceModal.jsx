@@ -9,6 +9,7 @@ import { FileText, Loader2, CheckCircle } from 'lucide-react';
 import PopupClose from '@/components/ui/PopupClose';
 import { toast } from 'sonner';
 import { calculateCurrentPrice } from '@/lib/priceCalculator';
+import { escapeHtml } from '@/lib/safeHtml';
 import { useLanguage } from '@/lib/LanguageContext';
 
 export default function InvoiceModal({ task, me, onClose }) {
@@ -40,18 +41,21 @@ export default function InvoiceModal({ task, me, onClose }) {
         business_address: form.address,
       });
 
-      // Build invoice HTML
+      // Build invoice HTML. Every value that came from a form field or from the
+      // task is TEXT, so it is escaped before it becomes markup — otherwise a
+      // worker's "business name" is stored script that runs for the publisher.
+      const esc = escapeHtml;
       const invoiceHtml = `
         <div dir="rtl" style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:20px">
           <h2 style="color:#7c3aed;border-bottom:2px solid #7c3aed;padding-bottom:10px">${t('im_inv_title')}</h2>
           <table style="width:100%;border-collapse:collapse;margin:20px 0">
-            <tr><td style="padding:8px;color:#666;font-weight:bold">${t('im_inv_supplier')}:</td><td style="padding:8px">${form.business_name}</td></tr>
-            <tr><td style="padding:8px;color:#666;font-weight:bold">${t('im_inv_business_id')}:</td><td style="padding:8px">${form.business_id}</td></tr>
-            ${form.address ? `<tr><td style="padding:8px;color:#666;font-weight:bold">${t('im_inv_address')}:</td><td style="padding:8px">${form.address}</td></tr>` : ''}
-            ${form.phone ? `<tr><td style="padding:8px;color:#666;font-weight:bold">${t('im_inv_phone')}:</td><td style="padding:8px">${form.phone}</td></tr>` : ''}
-            <tr style="background:#f9f5ff"><td style="padding:8px;color:#666;font-weight:bold">${t('im_inv_task')}:</td><td style="padding:8px;font-weight:bold">${task.title}</td></tr>
-            <tr style="background:#f9f5ff"><td style="padding:8px;color:#666;font-weight:bold">${t('im_inv_amount')}:</td><td style="padding:8px;font-size:20px;font-weight:900;color:#7c3aed">₪${form.price}</td></tr>
-            <tr><td style="padding:8px;color:#666;font-weight:bold">${t('im_inv_client')}:</td><td style="padding:8px">${task.client_name || ''}</td></tr>
+            <tr><td style="padding:8px;color:#666;font-weight:bold">${t('im_inv_supplier')}:</td><td style="padding:8px">${esc(form.business_name)}</td></tr>
+            <tr><td style="padding:8px;color:#666;font-weight:bold">${t('im_inv_business_id')}:</td><td style="padding:8px">${esc(form.business_id)}</td></tr>
+            ${form.address ? `<tr><td style="padding:8px;color:#666;font-weight:bold">${t('im_inv_address')}:</td><td style="padding:8px">${esc(form.address)}</td></tr>` : ''}
+            ${form.phone ? `<tr><td style="padding:8px;color:#666;font-weight:bold">${t('im_inv_phone')}:</td><td style="padding:8px">${esc(form.phone)}</td></tr>` : ''}
+            <tr style="background:#f9f5ff"><td style="padding:8px;color:#666;font-weight:bold">${t('im_inv_task')}:</td><td style="padding:8px;font-weight:bold">${esc(task.title)}</td></tr>
+            <tr style="background:#f9f5ff"><td style="padding:8px;color:#666;font-weight:bold">${t('im_inv_amount')}:</td><td style="padding:8px;font-size:20px;font-weight:900;color:#7c3aed">₪${esc(form.price)}</td></tr>
+            <tr><td style="padding:8px;color:#666;font-weight:bold">${t('im_inv_client')}:</td><td style="padding:8px">${esc(task.client_name || '')}</td></tr>
             <tr><td style="padding:8px;color:#666;font-weight:bold">${t('im_inv_date')}:</td><td style="padding:8px">${new Date().toLocaleDateString('he-IL')}</td></tr>
           </table>
           <p style="color:#999;font-size:12px;margin-top:30px">${t('im_inv_generated')}</p>

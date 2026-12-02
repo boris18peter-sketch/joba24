@@ -13,13 +13,32 @@ import { InAppBrowser } from '@capgo/capacitor-inappbrowser';
 // Chrome Custom Tab, /auth-callback page). The store side (called from the
 // external browser) also works with the absolute URL (same-origin there).
 const HANDSHAKE_URL = 'https://joba24.base44.app/api/functions/nativeAuthHandshake';
-export async function pollHandshakeToken(sid) {
-  if (!sid) return null;
+
+// Register the handshake BEFORE the browser opens. The sid goes into the OAuth
+// URL, so it can leak; the key never leaves this device, and only the key can
+// collect the token. Without this call the server refuses to store anything for
+// the sid, so a leaked sid can neither be polled nor poisoned.
+export async function beginHandshake(sid, key) {
+  if (!sid || !key) return false;
   try {
     const r = await fetch(HANDSHAKE_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'poll', sid }),
+      body: JSON.stringify({ action: 'begin', sid, key }),
+    });
+    return r.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function pollHandshakeToken(sid, key) {
+  if (!sid || !key) return null;
+  try {
+    const r = await fetch(HANDSHAKE_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'poll', sid, key }),
     });
     if (!r.ok) return null;
     const data = await r.json().catch(() => ({}));
@@ -60,6 +79,7 @@ export async function completeNativeAuth(token) {
   if (pendingSid === null) return false; // already consumed / no login pending
 
   localStorage.removeItem('joba24_auth_sid');
+  localStorage.removeItem('joba24_auth_key');
   localStorage.setItem('base44_access_token', token);
   localStorage.setItem('token', token);
 
