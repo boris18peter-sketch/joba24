@@ -85,8 +85,29 @@ export default async function(req) {
     const webRegistered = referredUsers.filter(u => u.registration_source === 'web').length;
     const nativeRegistered = referredUsers.filter(u => u.registration_source === 'native').length;
 
+    // ── AN AGENT SEES A REFERRAL SUMMARY, NOT THE PERSON'S RECORD ───────────
+    // This returned the whole User record for every referred person, which
+    // included the national ID number and the ID photo they submitted for KYC
+    // review — data given to the platform, never to a third-party referrer.
+    // Only the fields the agent dashboard actually renders are returned.
+    const agentVisibleUsers = referredUsers.map((u) => ({
+      id: u.id,
+      full_name: u.full_name || '',
+      email: u.email || '',
+      profile_photo: u.profile_photo || null,
+      created_date: u.created_date,
+      last_active_at: u.last_active_at || null,
+      worker_credits: u.worker_credits ?? null,
+      preferred_categories: Array.isArray(u.preferred_categories) ? u.preferred_categories : [],
+      instagram_verified: u.instagram_verified === true,
+      facebook_verified: u.facebook_verified === true,
+      tiktok_verified: u.tiktok_verified === true,
+      registration_source: u.registration_source || null,
+      kyc_approved: u.kyc_status === 'approved',
+    }));
+
     return Response.json({
-      users: referredUsers,
+      users: agentVisibleUsers,
       referralEvents,
       workerTasks,
       clientTasks,

@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+import { isServiceRoleCall, forbidden } from '../../shared/internalAuth.ts';
 import { getJobaSettings } from '../../shared/jobaSettings.ts';
 
 // ── City coordinates fallback (same as feedRanker.js) ──────────────────────
@@ -62,6 +63,14 @@ function resolveWorkerLocation(worker) {
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
+
+    // ── WORKFLOW / SERVICE CALLERS ONLY ─────────────────────────────────────
+    // This fans a request-supplied task out to every matching worker as a real
+    // push, so it must only ever run for the task workflow that owns the event.
+    // Without this check anyone could POST a fabricated task and have the app's
+    // own notification pipeline deliver attacker-chosen wording to all of them.
+    if (!isServiceRoleCall(req)) return forbidden('Service role only');
+
     const { data, event } = await req.json();
 
     if (!data || !data.id || data.status !== 'OPEN') {

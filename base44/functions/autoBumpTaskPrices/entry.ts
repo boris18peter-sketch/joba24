@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+import { requireInternalOperator } from '../../shared/internalAuth.ts';
 
 /**
  * Cron job — runs every 5 minutes.
@@ -11,14 +12,12 @@ Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
 
-    // Allow scheduled cron (no auth) or authenticated admin
-    const isAuthenticated = await base44.auth.isAuthenticated();
-    if (isAuthenticated) {
-      const user = await base44.auth.me();
-      if (user?.role !== 'admin') {
-        return Response.json({ error: 'Forbidden' }, { status: 403 });
-      }
-    }
+    // ── THE SCHEDULE, OR AN ADMIN — NOBODY ELSE ────────────────────────────
+    // This used to accept anonymous callers as "the cron", so anyone could run a
+    // full price-bump pass over every task on demand. The scheduled caller
+    // carries the platform's service credential; an admin may still run it.
+    const denied = await requireInternalOperator(base44, req);
+    if (denied) return denied;
 
     // Fetch all OPEN tasks with auto-bump enabled
     const openTasks = await base44.asServiceRole.entities.Task.filter({

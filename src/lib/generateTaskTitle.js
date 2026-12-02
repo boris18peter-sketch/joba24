@@ -30,23 +30,13 @@ export function autoGenerateTitle(description) {
 export async function generateTaskTitle(description) {
   if (!description || description.trim().length < 5) return autoGenerateTitle(description);
   try {
-    const result = await base44.integrations.Core.InvokeLLM({
-      prompt: `אתה יוצר כותרות קצרות למשימות באפליקציית עבודות בעברית.
-קרא את תיאור המשימה המלא וצור כותרת אחת תמציתית שמתארת את כל היקף העבודה — לא רק את השורה הראשונה.
-אם מוזכרות מספר עבודות, כלול את כולן בקצרה (מותר להשתמש ב"ועוד" בסוף אם אין מקום).
-התעלם מברכות (היי/שלום), שעות ותאריכים. התמקד במה שצריך לעשות.
-אורך מקסימלי: 60 תווים. ללא סימני פיסוק בסוף.
-
-תיאור:
-${description.trim()}
-
-השב בלבד עם JSON תקין: {"title": "<הכותרת>"}`,
-      response_json_schema: {
-        type: 'object',
-        properties: { title: { type: 'string' } },
-      },
+    // The prompt and the model call live in the `generateTaskTitleAI` backend
+    // function: Core integrations are not callable from the browser. The
+    // validation and the heuristic fallback below are unchanged.
+    const { data } = await base44.functions.invoke('generateTaskTitleAI', {
+      description: description.trim(),
     });
-    const title = (result?.title || '').trim().replace(/["""'].]/g, '');
+    const title = (data?.title || '').trim().replace(/["""'].]/g, '');
     if (title && title.length >= 4 && title.length <= 80) return title;
     return autoGenerateTitle(description);
   } catch {

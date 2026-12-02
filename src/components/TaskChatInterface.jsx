@@ -593,8 +593,9 @@ export default function TaskChatInterface({
         const blob = new Blob(audioChunksRef.current, { type: mr.mimeType });
         const file = new File([blob], 'recording.webm', { type: mr.mimeType });
         const { file_url } = await base44.integrations.Core.UploadFile({ file });
-        const text = await base44.integrations.Core.TranscribeAudio({ audio_url: file_url });
-        if (text && typeof text === 'string' && text.trim()) sendMessage(text.trim());
+        const { data: transcript } = await base44.functions.invoke('transcribeVoiceNote', { file_url });
+        const text = transcript?.text || '';
+        if (text.trim()) sendMessage(text.trim());
       } catch (e) {
         console.error('Transcription error:', e);
       } finally {

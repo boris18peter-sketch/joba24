@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { requireInternalOperator } from '../../shared/internalAuth.ts';
 import { fetchUserMap } from '../../shared/userLookup.ts';
 import { applyCreditDeltas } from '../../shared/userCredits.ts';
 
@@ -11,15 +12,14 @@ Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
 
-    // Allow: scheduled cron (no auth token) OR authenticated admin users
-    const isAuthenticated = await base44.auth.isAuthenticated();
-    if (isAuthenticated) {
-      const user = await base44.auth.me();
-      if (user?.role !== 'admin') {
-        return Response.json({ error: 'Forbidden' }, { status: 403 });
-      }
-    }
-    // Unauthenticated requests are allowed (scheduled cron automation)
+    // ── THE SCHEDULE, OR AN ADMIN — NOBODY ELSE ────────────────────────────
+    // Unauthenticated callers used to be allowed "because the cron has no token",
+    // which also let anyone on the internet run this full-database expiry and
+    // refund pass on demand, as often as they liked. The scheduled caller carries
+    // the platform's service credential and is recognised as such; a signed-in
+    // admin may still run it by hand.
+    const denied = await requireInternalOperator(base44, req);
+    if (denied) return denied;
 
     const now = new Date().toISOString();
     const fallbackCutoff = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();

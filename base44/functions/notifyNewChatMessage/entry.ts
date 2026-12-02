@@ -1,8 +1,17 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+import { isServiceRoleCall, forbidden } from '../../shared/internalAuth.ts';
 
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
+
+    // ── WORKFLOW / SERVICE CALLERS ONLY ─────────────────────────────────────
+    // This endpoint turns a request payload into a real push, so it must only
+    // ever run for the event workflow that owns it. Without this check anyone
+    // could POST a fabricated message and have the app's own notification
+    // pipeline deliver attacker-chosen wording (and a fake sender name) to real
+    // users.
+    if (!isServiceRoleCall(req)) return forbidden('Service role only');
     const { data, event } = await req.json();
 
     if (!data || !data.task_id || !data.sender_id || !data.content) {

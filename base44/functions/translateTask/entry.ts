@@ -36,6 +36,15 @@ const LANG_NAMES: Record<string, string> = {
 export default async function(req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
+
+    // ── AUTHENTICATED CALLERS ONLY ─────────────────────────────────────────
+    // Every uncached call spends an LLM invocation billed to the app, and the
+    // result is written back onto the Task. Without this check an anonymous
+    // script could drain the app's LLM budget with random task ids and target
+    // languages, with nobody accountable for the spend.
+    const caller = await base44.auth.me().catch(() => null);
+    if (!caller) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+
     const body = await req.json();
     const { task_id, target_lang } = body || {};
     if (!task_id || !target_lang) {

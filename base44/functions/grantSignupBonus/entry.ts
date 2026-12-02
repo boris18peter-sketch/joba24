@@ -31,6 +31,38 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Settings unavailable — bonus not granted' }, { status: 503 });
     }
 
+    // ── ONLY ONE GRANT MAY WIN, EVEN WITH TWO FIRST LOGINS AT ONCE ─────────
+    // The guard above is a read-then-act check: two simultaneous first-login
+    // requests both read `worker_credits` as null, both passed it, and both
+    // credited the bonus — twice the credits and two ledger rows. The ledger row
+    // is therefore written FIRST as a claim and re-read: the earliest claim for
+    // this user wins, every other request deletes its own row and backs off, so
+    // the balance moves exactly once however many calls arrive together.
+    let claim;
+    try {
+      claim = await base44.asServiceRole.entities.CreditTransaction.create({
+        user_id: user.id,
+        amount: 0,
+        type: 'Signup_Bonus',
+        note: 'signup-bonus-claim',
+      });
+      const claims = await base44.asServiceRole.entities.CreditTransaction.filter(
+        { user_id: user.id, type: 'Signup_Bonus' }, 'created_date', 50,
+      );
+      const winner = [...(claims || [])].sort((a, b) =>
+        String(a.created_date).localeCompare(String(b.created_date)) ||
+        String(a.id).localeCompare(String(b.id)),
+      )[0];
+      if (!winner || winner.id !== claim.id) {
+        await base44.asServiceRole.entities.CreditTransaction.delete(claim.id).catch(() => {});
+        const current = await base44.asServiceRole.entities.User.filter({ id: user.id });
+        return Response.json({ message: 'Bonus already granted', credits: current[0]?.worker_credits ?? null });
+      }
+    } catch (claimError) {
+      console.log('grantSignupBonus: could not claim the bonus:', claimError.message);
+      return Response.json({ error: 'Could not claim bonus' }, { status: 503 });
+    }
+
     const isReferred = !!(freshUser.referred_by_agent_code);
     const baseBonus = settings.signup_bonus;
     const referralBonus = isReferred ? settings.referral_signup_bonus : 0;
@@ -54,10 +86,10 @@ Deno.serve(async (req) => {
     if (isReferred && referralBonus > 0) {
       noteParts.push(`+ ${referralBonus} בונוס הפניה דרך סוכן`);
     }
-    await base44.asServiceRole.entities.CreditTransaction.create({
-      user_id: user.id,
+    // The claim row written above IS this transaction: it becomes the ledger
+    // entry now that the grant has actually landed.
+    await base44.asServiceRole.entities.CreditTransaction.update(claim.id, {
       amount: totalBonus,
-      type: 'Signup_Bonus',
       balance_after: newBalance,
       note: noteParts.join(' '),
     });

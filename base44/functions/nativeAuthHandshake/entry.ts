@@ -88,6 +88,14 @@ export default async function (req: Request): Promise<Response> {
       const rec = rows && rows[0];
       // No `begin` for this sid → this is not a login the app started.
       if (!rec) return Response.json({ error: 'unknown handshake' }, { status: 403 });
+      // ── ONE TOKEN PER HANDSHAKE — FIRST WRITE WINS ─────────────────────────
+      // The sid travels inside the OAuth URL, so it can leak. A leaked sid can
+      // never COLLECT a token (poll requires the device key), but it could
+      // REPLACE one: a caller holding it could store their own token in the
+      // window between the real callback and the victim's poll, and the victim's
+      // app would then sign in as the attacker. A handshake that already carries
+      // a token is therefore never overwritten.
+      if (rec.token) return Response.json({ ok: true, existing: true });
       // Keeps poll_hash (and therefore the binding to the device) intact.
       await svc.entities.OAuthHandshake.update(rec.id, { token });
       return Response.json({ ok: true });

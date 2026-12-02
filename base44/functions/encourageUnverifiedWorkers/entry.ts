@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { isServiceRoleCall, forbidden } from '../../shared/internalAuth.ts';
 
 /**
  * עידוד אימות למשתמשים לא מאומתים שנדחו.
@@ -11,6 +12,11 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
+
+    // ── SCHEDULED CALLERS ONLY ─────────────────────────────────────────────
+    // This scans the platform and sends notifications, so it must only run from
+    // its own daily schedule, which carries the service credential.
+    if (!isServiceRoleCall(req)) return forbidden('Service role only');
 
     const sevenDaysAgo = new Date(Date.now() - 7 * 86400000).toISOString();
 

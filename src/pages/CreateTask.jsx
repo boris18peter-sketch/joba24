@@ -241,7 +241,8 @@ export default function CreateTask() {
           const blob = new Blob(audioChunksRef.current, { type: mr.mimeType });
           const file = new File([blob], 'recording.webm', { type: mr.mimeType });
           const { file_url } = await base44.integrations.Core.UploadFile({ file });
-          const text = await base44.integrations.Core.TranscribeAudio({ audio_url: file_url });
+          const { data: transcript } = await base44.functions.invoke('transcribeVoiceNote', { file_url });
+          const text = transcript?.text || '';
           set('description', form.description ? form.description + '\n' + text : text);
         } finally {
           setTranscribing(false);

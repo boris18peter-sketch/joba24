@@ -85,42 +85,19 @@ export default function DailyGoal() {
       ? `העובד ביקש לקבל משימות רק מהקטגוריות הבאות: ${selectedCategories.map(c => getCategoryLabel(c, t)).join(', ')}`
       : 'אין הגבלת קטגוריות — כל הקטגוריות רלוונטיות.';
 
-    const res = await base44.integrations.Core.InvokeLLM({
-      prompt: `אתה עוזר לעובד עצמאי בפלטפורמת Joba24 לתכנן את יום העבודה שלו.
-      
-מטרת ההכנסה של היום: ₪${goalNum}
-הכנסה עד כה היום: ₪${earned}
-נותר להרוויח: ₪${remaining}
-רדיוס חיפוש: ${radius} ק"מ
-${categoryFilterNote}
-
-משימות פתוחות זמינות באזור:
-${JSON.stringify(tasksSummary, null, 2)}
-
-בחר את השילוב הטוב ביותר של משימות שיעזרו לעובד להגיע ליעד שלו.
-תן עצות מעשיות וממוקדות. ${t('dg_respond_lang')}.`,
-      response_json_schema: {
-        type: 'object',
-        properties: {
-          summary: { type: 'string' },
-          recommended_tasks: {
-            type: 'array',
-            items: {
-              type: 'object',
-              properties: {
-                title: { type: 'string' },
-                price: { type: 'number' },
-                reason: { type: 'string' },
-              }
-            }
-          },
-          total_potential: { type: 'number' },
-          tip: { type: 'string' },
-        }
-      }
+    // The prompt and the model call live in the `dailyGoalPlan` backend
+    // function: Core integrations are not callable from the browser.
+    const { data: plan } = await base44.functions.invoke('dailyGoalPlan', {
+      goal: goalNum,
+      earned,
+      remaining,
+      radius,
+      category_note: categoryFilterNote,
+      tasks: tasksSummary,
+      respond_lang: t('dg_respond_lang'),
     });
 
-    setAiPlan(res);
+    setAiPlan(plan);
     setLoadingPlan(false);
   };
 

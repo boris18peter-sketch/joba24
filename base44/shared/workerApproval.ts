@@ -65,8 +65,18 @@ export async function approveWorkerCore(base44: any, actor: ApprovalActor): Prom
     if (app.worker_id !== actorId) {
       return { status: 403, body: { error: 'Forbidden — not your application' } };
     }
-    if (app.status !== 'approved' && app.status !== 'pending') {
-      return { status: 409, body: { error: 'Application no longer valid' } };
+    // ── THE PUBLISHER'S SELECTION IS THE GATE ──────────────────────────────
+    // A worker may only take a task they were actually APPROVED for — or one
+    // whose approval mode is `instant`, where the publisher asked for the first
+    // taker and a still-pending application is the intended path.
+    //
+    // Accepting a `pending` application on a MANUAL task let any worker call this
+    // function with their own application id and assign themselves to a task the
+    // publisher had not chosen them for, bypassing selection entirely.
+    const canSelfTake = app.status === 'approved' ||
+      (task.approval_mode === 'instant' && app.status === 'pending');
+    if (!canSelfTake) {
+      return { status: 409, body: { error: 'awaiting_publisher_approval' } };
     }
   } else if (app.status !== 'pending') {
     return { status: 409, body: { error: 'Application no longer pending' } };

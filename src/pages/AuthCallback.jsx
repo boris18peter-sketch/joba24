@@ -58,7 +58,25 @@ export default function AuthCallback() {
       // If the app opened this tab via window.open (Android), opener is set and the
       // app's NativeAuthListener receives it → instant completion (no poll). On iOS
       // (SFSafariViewController) opener is null, so the joba24:// scheme / poll handle it.
-      try { window.opener && window.opener.postMessage({ type: 'joba24_native_token', token }, '*'); } catch {}
+      // ── THE TOKEN GOES ONLY TO ONE OF OUR OWN ORIGINS ──────────────────────
+      // This used to post to '*', i.e. to WHATEVER page opened this window. A
+      // third-party site could open the sign-in flow in a popup, let the victim
+      // authenticate, and receive the victim's access token — full account
+      // takeover. postMessage now names its target origin, so a browser silently
+      // drops the message for any opener that is not one of the app's own
+      // surfaces (custom domain, the published Base44 host, and the localhost /
+      // capacitor origins the native WebView uses).
+      const TOKEN_ORIGINS = [
+        window.location.origin,
+        'https://joba24.com',
+        'https://joba24.base44.app',
+        'https://localhost',
+        'http://localhost',
+        'capacitor://localhost',
+      ].filter(Boolean);
+      for (const targetOrigin of new Set(TOKEN_ORIGINS)) {
+        try { window.opener?.postMessage({ type: 'joba24_native_token', token }, targetOrigin); } catch {}
+      }
       if (ios) {
         // index.html already fires the joba24:// scheme the instant the token
         // is captured (before React mounts), so the app opens near-instantly.

@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { isServiceRoleCall, forbidden } from '../../shared/internalAuth.ts';
 
 /**
  * סיכום יומי הכנסות — רץ כל ערב ב-21:00 שעון ישראל.
@@ -8,6 +9,11 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
+
+    // ── SCHEDULED CALLERS ONLY ─────────────────────────────────────────────
+    // This aggregates the whole day and pushes to every worker, so it must only
+    // run from its own evening schedule, which carries the service credential.
+    if (!isServiceRoleCall(req)) return forbidden('Service role only');
 
     // תאריך תחילת היום (חצות) בשעון ישראל — UTC+3
     const now = new Date();

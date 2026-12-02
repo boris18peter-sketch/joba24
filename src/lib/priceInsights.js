@@ -23,12 +23,6 @@ const HOURLY_RATE_RANGES = {
   fitness:      { min: 100, max: 250 },
 };
 
-// Maps app language code → English name, so the LLM returns its text in the user's language
-const LANG_NAMES = {
-  he: 'Hebrew', en: 'English', ar: 'Arabic', es: 'Spanish', fr: 'French',
-  ru: 'Russian', fil: 'Filipino', hi: 'Hindi', zh: 'Chinese',
-};
-
 export function getRateRange(category, isHourly) {
   if (isHourly && HOURLY_RATE_RANGES[category]) {
     return HOURLY_RATE_RANGES[category];
@@ -138,10 +132,6 @@ export async function analyzePrice(input) {
   if (cachedResult && Date.now() - cachedResult.ts < RESULT_TTL) return cachedResult.data;
 
   const configRange = getRateRange(category, isHourly);
-  // The category reaches the model as the catalogue's own name with its
-  // taxonomy path ("חשמל › לוח חשמל"), never the internal slug — a slug tells
-  // the model nothing, and the taxonomy path pins both the trade and the job.
-  const catLabel = (categoryLabel || '').trim() || category;
   const taskCount = countDistinctTasks(description);
   const isMultiTask = !isHourly && taskCount >= 2;
   const photoUrls = Array.isArray(images) ? images.filter(Boolean).slice(0, 4) : [];
@@ -149,96 +139,28 @@ export async function analyzePrice(input) {
 
   const history = await fetchHistoricalPrices(category);
 
-  const unit = isHourly ? 'לשעה אחת' : 'לכל המשימה המלאה';
-  const langName = LANG_NAMES[lang] || 'English';
-  const distanceLine = distance != null
-    ? `מרחק בין מוצא ליעד: ${distance < 1 ? `${Math.round(distance * 1000)} מטר` : `${distance.toFixed(1)} ק"מ`}\nעלות דלק וזמן נסיעה: יש להוסיף למחיר כ-${Math.max(2, Math.round(distance * 2.5))}–${Math.max(4, Math.round(distance * 4))} ₪ עבור דלק ובלאי`
-    : '';
-  const historyLine = history
-    ? `מחירים אמיתיים ששולמו בפלטפורמה שלנו עבור משימות ${catLabel} שהושלמו: חציון ₪${history.median}, טווח ₪${history.min}–₪${history.max} (מתוך ${history.count} משימות). זהו הנתון האמין ביותר — תן לו משקל גבוה.`
-    : '';
-
-  const photoInstructions = hasPhotos
-    ? `מצורפות ${photoUrls.length} תמונות של הבעיה בפועל. נתח אותן בעיון:
-- זהה מהי הבעיה המדויקת (סוג הנזק, איזה חלק או רכיב, גודל ומורכבות)
-- הערך מהי העבודה הנדרשת לתיקון
-- הערך אילו חומרים או חלקים יידרשו ומה עלותם המשוערת בישראל
-אם התמונה לא ברורה או לא רלוונטית, ציין זאת בשדה identified והחזר רמת ביטחון נמוכה.`
-    : 'לא צורפו תמונות — בסס את ההערכה על התיאור בלבד.';
-
-  // The structured fields the publisher filled in the form (category extras,
-  // moving addresses, schedule, quantities…) — these carry as much pricing
-  // signal as the free text and must reach the model.
-  const structuredBlock = (detailsText || '').trim()
-    ? `\nפרטים מובנים שהמפרסם מילא בטופס — קריטיים לתמחור, התחשב בכל אחד מהם:\n${detailsText.trim()}\n`
-    : '';
-  const requirementsBlock = (requirementsText || '').trim()
-    ? `\nדרישות שהמפרסם סימן: ${requirementsText.trim()}\n`
-    : '';
-
-  const prompt = `
-אתה מומחה תמחור בכיר לפלטפורמת עבודות קטנות בישראל (בסגנון TaskRabbit / Fixlers).
-הערך את הג'ובה הבאה והחזר המלצת מחיר מקצועית. המחיר הוא ${unit}.
-
-קטגוריה: ${catLabel}
-סוג תמחור: ${isHourly ? 'לפי שעה' : 'מחיר כולל למשימה'}
-${estimatedTime ? `זמן משוער: ${estimatedTime}` : 'זמן משוער: לא צוין'}
-תיאור: ${description || 'לא צוין'}
-${structuredBlock}${requirementsBlock}מיקום: ${location || 'לא צוין'}
-${distanceLine}
-${historyLine}
-טווח מחירים מקצועי לקטגוריה זו בישראל 2025: ₪${configRange.min}–₪${configRange.max} ${isHourly ? 'לשעה' : ''}
-
-${photoInstructions}
-
-השתמש בחיפוש אינטרנט כדי לאמת מחירי שוק עדכניים בישראל לתחום ${catLabel}.
-
-השב בלבד עם JSON תקין בפורמט:
-{"min": <מספר>, "max": <מספר>, "identified": "<מה זוהה>", "required_work": "<מה נדרש>", "materials": "<פירוט החומרים ועלותם>", "materials_cost_min": <מספר>, "materials_cost_max": <מספר>, "confidence": "high|medium|low", "reason": "<משפט קצר עד 8 מילים>"}
-
-הכללים:
-- קרא את כל התיאור בעיון. אם מוזכרות מספר עבודות נפרדות (למשל פירוק ארון + התקנת מכונת כביסה + תיקון מגירות), המחיר הוא סכום כל העבודות יחד, לא מחיר של עבודה אחת.
-- אל תתעלם מאף עבודה שמוזכרת בתיאור. ככל שיש יותר עבודות או שהן מורכבות יותר, המחיר עולה בהתאם.
-- חובה לשלב בתמחור את הפרטים המובנים מהטופס יחד עם התיאור. דוגמה: בקטגוריית הובלה, אם התיאור מציין שצריך לפרק מקרר — יש להוסיף למחיר גם את הפירוק וההרכבה, ולא רק את ההובלה. כך גם לגבי מספר אנשים, קומות, מעלית, נפח, מרחק ודרישות מיוחדות.
-- אם התיאור והפרטים המובנים סותרים זה את זה — הפרטים המובנים מדויקים יותר.
-- גם אם התיאור קצר, אל תתעלם מהפרטים המובנים — הם חלק מהעבודה ומהמחיר.
-- עלות החומרים (materials_cost_min ו-materials_cost_max) היא עלות החומרים בלבד, בלי שכר עבודה. אם אין חומרים — החזר 0 בשניהם.
-- עלות החומרים היא רכיב בתוך המחיר הכולל, לא תוספת מעליו. המחיר הכולל חייב תמיד לכסות את עלות החומרים בתוספת שכר עבודה הוגן — לכן min חייב להיות גבוה מ-materials_cost_max. אסור בהחלט להחזיר מחיר כולל שנמוך או שווה לעלות החומרים.
-- כשעלות החומרים גבוהה, המחיר הכולל עולה בהתאם ורשאי לחרוג מהטווח המקצועי של הקטגוריה. עלות החומרים עצמה אינה מוגבלת בטווח הקטגוריה.
-- בשדה materials פרט את החומרים הנדרשים ואת עלותם המשוערת בישראל בלבד, בהתאמה למספרים שהחזרת בשדות materials_cost_min/materials_cost_max. אין לחזור בשדה זה על המחיר הכולל.
-${distanceLine ? `- המרחק בין הכתובות משפיע על המחיר: דלק, בלאי רכב וזמן נסיעה.\n` : ''}- min ו-max חייבים להיות מספרים שלמים מעוגלים לעשרות.
-- min תמיד קטן מ-max בפער משמעותי — לפחות 15% מהמחיר (ולא פחות מ-${isHourly ? '10' : '50'} ₪). אסור ש-min יהיה שווה ל-max.
-- הטה את ההמלצה לכיוון העליון של הטווח הריאלי כדי שהמשימה תהיה אטרקטיבית לעובדים — עדיף להמליץ על מחיר גבוה יותר שימשוך יותר עובדים מקצועיים.
-- מחיר המינימום: ₪${configRange.min} ${isHourly ? 'לשעה' : ''}
-- ${isHourly ? 'המחיר הוא לשעה אחת בלבד, לא לכל המשימה' : `כשיש מספר עבודות נפרדות, המחיר יכול לעלות משמעותית על ₪${configRange.max} — הערך כל עבודה בנפרד וסכום אותן`}
-- בסס את ההמלצה על מחירי שוק ריאליים בישראל לשנת 2025 לתחום ${catLabel}
-- שדות identified, required_work, materials ו-reason חייבים להיות כתובים בשפה הבאה: ${langName}
-- שדה confidence חייב להיות בדיוק אחד מהערכים: high, medium, low
-`;
-
-  const result = await base44.integrations.Core.InvokeLLM({
-    prompt,
-    ...(hasPhotos ? { file_urls: photoUrls } : {}),
-    add_context_from_internet: true,
-    // gemini_3_flash is the cheapest model that supports BOTH vision
-    // (file_urls) and live web search, so analyses stay accurate without the
-    // much higher per-call cost of the Pro tier.
-    model: 'gemini_3_flash',
-    response_json_schema: {
-      type: 'object',
-      properties: {
-        min: { type: 'number' },
-        max: { type: 'number' },
-        identified: { type: 'string' },
-        required_work: { type: 'string' },
-        materials: { type: 'string' },
-        materials_cost_min: { type: 'number' },
-        materials_cost_max: { type: 'number' },
-        confidence: { type: 'string' },
-        reason: { type: 'string' },
-      },
-    },
-  });
+  // ── THE PROMPT AND THE MODEL CALL LIVE ON THE SERVER ─────────────────────
+  // Core integrations are not callable from the browser, so the analysis runs in
+  // the `suggestTaskPrice` backend function. It receives the same structured
+  // inputs and owns the prompt; the deterministic clamping below stays here.
+  const result = await base44.functions
+    .invoke('suggestTaskPrice', {
+      category,
+      category_label: categoryLabel,
+      estimated_time: estimatedTime,
+      description,
+      location,
+      is_hourly: isHourly,
+      distance,
+      images: photoUrls,
+      lang,
+      details_text: detailsText,
+      requirements_text: requirementsText,
+      history,
+      config_range: configRange,
+    })
+    .then((res) => res?.data || null)
+    .catch(() => null);
 
   if (!result?.min || !result?.max) return null;
 

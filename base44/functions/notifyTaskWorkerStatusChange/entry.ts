@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+import { isServiceRoleCall, forbidden } from '../../shared/internalAuth.ts';
 
 const STATUS_MESSAGES = {
   on_the_way: { title: 'העובד יוצא אליך 🏃', body: (t) => `העובד בדרך למשימה "${t}"` },
@@ -9,6 +10,11 @@ const STATUS_MESSAGES = {
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
+
+    // ── WORKFLOW / SERVICE CALLERS ONLY ─────────────────────────────────────
+    // This endpoint turns a request payload into a real push, so it must only
+    // ever run for the event workflow that owns it.
+    if (!isServiceRoleCall(req)) return forbidden('Service role only');
     const { data, event, old_data } = await req.json();
 
     const newStatus = data?.worker_status;

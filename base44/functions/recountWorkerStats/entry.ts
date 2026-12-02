@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { isServiceRoleCall, forbidden } from '../../shared/internalAuth.ts';
 
 // Recomputes worker availability counts from scratch by scanning all users
 // with preferred_categories. Stores results in a single WorkerStat record
@@ -8,6 +9,11 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
 export default async function(req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
+
+    // ── SCHEDULED CALLERS ONLY ─────────────────────────────────────────────
+    // This scans every user in the app, so it must only run from its own
+    // schedule, which carries the platform's service credential.
+    if (!isServiceRoleCall(req)) return forbidden('Service role only');
 
     // --- Read all users with preferred_categories (cursor pagination) ---
     let allWorkers = [];

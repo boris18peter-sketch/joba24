@@ -25,8 +25,12 @@ export async function getAuthenticatedUser(base44) {
 
 /**
  * True only when the platform forwarded the app's service credential — i.e. the
- * caller is another backend function running with service-role authority.
- * End-user and anonymous requests never carry this header.
+ * caller is another backend function, a workflow or a schedule running with
+ * service authority.
+ *
+ * NEVER use this as the only gate when a signed-in user could reach the
+ * endpoint: resolve the user first (getAuthenticatedUser) and treat a resolved
+ * user as the caller. See requireInternalOperator below.
  */
 export function isServiceRoleCall(req) {
   const header = req?.headers?.get?.('Base44-Service-Authorization');
@@ -63,9 +67,22 @@ export function forbidden(message = 'Forbidden') {
  * Returns a Response when the caller is rejected, or null when the call is allowed.
  */
 export async function requireInternalOperator(base44, req, knownUser = undefined) {
-  if (isServiceRoleCall(req)) return null;
+  // ── THE USER CONTEXT IS DECIDED FIRST, NEVER THE HEADER ──────────────────
+  // This used to return success on the header alone, before looking at who was
+  // calling. Any signed-in user could therefore add a
+  // `Base44-Service-Authorization: Bearer x` header to their own request and be
+  // treated as the platform's service caller — full authority over every
+  // function that uses this helper (role changes, credit minting, KYC verdicts).
+  //
+  // The order is inverted: if a user token resolves to a real user, that user IS
+  // the caller and the service branch is never consulted. Only a request that
+  // carries no user identity at all can be the platform's own internal caller —
+  // the one case the platform-injected header exists for.
   const user = knownUser !== undefined ? knownUser : await getAuthenticatedUser(base44);
-  if (!user) return unauthorized();
-  if (user.role !== 'admin') return forbidden('Admin only');
-  return null;
+  if (user) {
+    if (user.role === 'admin') return null;
+    return forbidden('Admin only');
+  }
+  if (isServiceRoleCall(req)) return null;
+  return unauthorized();
 }

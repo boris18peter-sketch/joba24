@@ -566,6 +566,7 @@ export default function ActiveTaskBanner({ tasks, roleHint, extraInfo }) {
                 // Notify task owner that proof was submitted
                 if (mediaTask.client_id && mediaTask.client_id !== me?.id) {
                   base44.functions.invoke('sendPushNotification', {
+                    task_id: mediaTask.id,
                     user_ids: [mediaTask.client_id],
                     title: t('td_proof_uploaded_title'),
                     body: t('td_proof_uploaded_body').replace('{title}', mediaTask.title),

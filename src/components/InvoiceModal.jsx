@@ -67,6 +67,7 @@ export default function InvoiceModal({ task, me, onClose }) {
       // Notify the task publisher (client) that an invoice was generated
       if (task.client_id && task.client_id !== me?.id) {
         base44.functions.invoke('sendPushNotification', {
+          task_id: task.id,
           user_ids: [task.client_id],
           title: 'הופקה חשבונית 📄',
           body: `הופקה חשבונית עבור "${task.title}" — לחץ לצפייה והורדה`,
