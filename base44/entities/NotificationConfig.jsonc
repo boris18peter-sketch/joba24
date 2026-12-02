@@ -104,8 +104,12 @@
     "body_template"
   ],
   "rls": {
-    "read": {},
     "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
       "user_condition": {
         "role": "admin"
       }
