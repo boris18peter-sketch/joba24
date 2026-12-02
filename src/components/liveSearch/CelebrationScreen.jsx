@@ -15,41 +15,6 @@ import { useLanguage } from '@/lib/LanguageContext';
  * — the publisher has already done their part, and being asked to confirm the
  * success of something that already succeeded was the friction this replaces.
  */
-const STATUS_KEYS = [
-  'lso_status_signaling',
-  'lso_status_scanning',
-  'lso_status_matching',
-  'lso_status_boosting',
-  'lso_status_spreading',
-  'lso_status_expanding',
-];
-
-function RotatingStatusMsgs() {
-  const { t } = useLanguage();
-  const [idx, setIdx] = useState(0);
-  useEffect(() => {
-    const iv = setInterval(() => setIdx((i) => (i + 1) % STATUS_KEYS.length), 2600);
-    return () => clearInterval(iv);
-  }, []);
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, height: 18 }}>
-      <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#4ade80', display: 'inline-block', animation: 'lsoBlink 1.2s .1s infinite', flexShrink: 0 }} />
-      <AnimatePresence mode="wait">
-        <motion.span
-          key={idx}
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -6 }}
-          transition={{ duration: 0.25 }}
-          style={{ fontSize: 12.5, color: 'rgba(255,255,255,.6)', fontWeight: 600 }}
-        >
-          {t(STATUS_KEYS[idx])}
-        </motion.span>
-      </AnimatePresence>
-    </div>
-  );
-}
-
 const MAP_H = 112;
 
 export default function CelebrationScreen({ taskTitle, taskPrice, taskLocation }) {
@@ -111,7 +76,7 @@ export default function CelebrationScreen({ taskTitle, taskPrice, taskLocation }
         }}>
           {/* Character */}
           <motion.div
-            animate={{ y: landed ? 44 : 0 }}
+            animate={{ y: landed ? 50 : 0 }}
             transition={
               phase === 'descend' ? { type: 'spring', damping: 6.5, stiffness: 70 }
                 : landed ? { type: 'spring', damping: 7, stiffness: 280 }
@@ -137,7 +102,7 @@ export default function CelebrationScreen({ taskTitle, taskPrice, taskLocation }
             {/* The two rings that will grow into the radar */}
             {phase !== 'descend' && (
               <div style={{
-                position: 'absolute', inset: -17, borderRadius: '50%',
+                position: 'absolute', inset: -19, borderRadius: '50%',
                 border: '1.5px dashed rgba(251,191,36,.45)',
                 animation: 'lsoOrbit1 3s linear infinite', pointerEvents: 'none',
               }}>
@@ -146,7 +111,7 @@ export default function CelebrationScreen({ taskTitle, taskPrice, taskLocation }
             )}
             {phase !== 'descend' && (
               <div style={{
-                position: 'absolute', inset: -27, borderRadius: '50%',
+                position: 'absolute', inset: -31, borderRadius: '50%',
                 border: '1px solid rgba(96,165,250,.28)',
                 animation: 'lsoOrbit2 2s linear infinite', pointerEvents: 'none',
               }}>
@@ -159,7 +124,7 @@ export default function CelebrationScreen({ taskTitle, taskPrice, taskLocation }
               animate={{ scale: [1, 1.28, 1], opacity: [0.32, 0.55, 0.32] }}
               transition={{ duration: 1.6, repeat: Infinity }}
               style={{
-                position: 'absolute', width: 98, height: 98, borderRadius: '50%',
+                position: 'absolute', width: 112, height: 112, borderRadius: '50%',
                 background: 'radial-gradient(circle, rgba(251,191,36,.3) 0%, transparent 70%)',
                 top: '50%', left: '50%', transform: 'translate(-50%,-50%)', pointerEvents: 'none',
               }}
@@ -175,14 +140,14 @@ export default function CelebrationScreen({ taskTitle, taskPrice, taskLocation }
               }
               transition={{ type: 'spring', damping: 7, stiffness: 140 }}
               style={{
-                width: 88, height: 88, borderRadius: '50%', overflow: 'hidden',
+                width: 100, height: 100, borderRadius: '50%', overflow: 'hidden',
                 border: '2.5px solid #fbbf24',
                 boxShadow: '0 0 0 4px rgba(251,191,36,.22), 0 0 28px rgba(251,191,36,.5)',
                 animation: phase === 'reveal' ? 'lsoLogoFloat 2.2s ease-in-out infinite' : 'none',
                 position: 'relative',
               }}
             >
-              <BrandLogo size={88} radius={44} />
+              <BrandLogo size={100} radius={50} />
             </motion.div>
 
             {/* Success check — the quiet "done" on top of the celebration */}
@@ -286,7 +251,7 @@ export default function CelebrationScreen({ taskTitle, taskPrice, taskLocation }
                 animate={{ scale: 5.2, opacity: 0 }}
                 transition={{ duration: 0.7, ease: 'easeOut' }}
                 style={{
-                  position: 'absolute', top: 88, left: '50%', transform: 'translateX(-50%)',
+                  position: 'absolute', top: 100, left: '50%', transform: 'translateX(-50%)',
                   width: 90, height: 90, borderRadius: '50%',
                   border: '2.5px solid rgba(251,191,36,.85)', pointerEvents: 'none', zIndex: 8,
                 }}
@@ -296,7 +261,7 @@ export default function CelebrationScreen({ taskTitle, taskPrice, taskLocation }
 
           {/* Particles */}
           {showParticles && (
-            <div style={{ position: 'absolute', top: 88, left: '50%', transform: 'translateX(-50%)', zIndex: 30 }}>
+            <div style={{ position: 'absolute', top: 100, left: '50%', transform: 'translateX(-50%)', zIndex: 30 }}>
               {Array.from({ length: 26 }).map((_, i) => {
                 const angle = (i / 26) * 360;
                 const dist = 40 + Math.random() * 74;
@@ -333,7 +298,7 @@ export default function CelebrationScreen({ taskTitle, taskPrice, taskLocation }
                 animate={{ scaleX: [0.1, 3.2, 4], opacity: [0.85, 0.45, 0] }}
                 transition={{ duration: 0.5, ease: 'easeOut' }}
                 style={{
-                  position: 'absolute', top: 84, left: '50%', transform: 'translateX(-50%)',
+                  position: 'absolute', top: 96, left: '50%', transform: 'translateX(-50%)',
                   width: 140, height: 16, borderRadius: '50%',
                   background: 'radial-gradient(ellipse, rgba(251,191,36,.4) 0%, transparent 70%)',
                   pointerEvents: 'none',
@@ -383,8 +348,6 @@ export default function CelebrationScreen({ taskTitle, taskPrice, taskLocation }
               <div style={{ fontSize: 14, color: 'rgba(255,255,255,.72)', fontWeight: 600, lineHeight: 1.5, maxWidth: 300 }}>
                 {t('lso_success_subtitle')}
               </div>
-
-              <RotatingStatusMsgs />
             </motion.div>
           )}
         </AnimatePresence>

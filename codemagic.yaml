@@ -942,7 +942,7 @@ workflows:
       groups:
         - ios_signing          # shares FACEBOOK_CLIENT_TOKEN with iOS; does not affect keystore signing
       vars:
-        ANDROID_VERSION_CODE: 38
+        ANDROID_VERSION_CODE: 39
         ANDROID_VERSION_NAME: "3.0.0"
         VITE_BASE44_APP_ID: "69e6bdb4986a04a256653a23"
         VITE_BASE44_APP_BASE_URL: "https://joba24.base44.app"

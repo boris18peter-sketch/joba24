@@ -19,7 +19,7 @@ import { categoryMatches } from '@/lib/brand/categoryTree';
  * shorter row, never a drawn placeholder — the point of the faces is that they
  * are real.
  */
-export function useWorkerFaces(category, max = 8) {
+export function useWorkerFaces(category, max) {
   const { data: pool = [] } = useWorkerPool();
   const { globalMap } = useBrandCategories();
 
@@ -27,9 +27,10 @@ export function useWorkerFaces(category, max = 8) {
     if (!category) return [];
     const matches = (key) =>
       categoryMatches(category, key, globalMap) || categoryMatches(key, category, globalMap);
-    return pool
-      .filter((u) => u.profile_photo && (u.preferred_categories || []).some(matches))
-      .slice(0, max);
+    const matching = pool.filter((u) => u.profile_photo && (u.preferred_categories || []).some(matches));
+    // No cap by default: the radar fills every slot it can and rotates the rest
+    // through them, so the whole pool is represented rather than a sample of it.
+    return max ? matching.slice(0, max) : matching;
   }, [pool, category, globalMap, max]);
 }
 
