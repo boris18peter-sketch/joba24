@@ -116,15 +116,20 @@ Deno.serve(async (req) => {
     // Each was fetched as up to 200 full task records and then measured with
     // .length — 400 records per profile view for two numbers. count() returns
     // the number itself, so the records never travel at all.
-    const [completedAsWorker, completedAsClient] = await Promise.all([
+    // ── "POSTED" IS EVERY TASK THEY PUBLISHED, NOT ONLY THE FINISHED ONES ────
+    // This counted COMPLETED tasks as a client while the owner's own profile
+    // counted every task they published, so the same member read 20 here and 50
+    // there. Both screens now count the same thing — all tasks with this client
+    // — so the two numbers are one number.
+    const [completedAsWorker, postedTotal] = await Promise.all([
       base44.asServiceRole.entities.Task.count({ worker_id: userId, status: 'COMPLETED' }),
-      base44.asServiceRole.entities.Task.count({ client_id: userId, status: 'COMPLETED' }),
+      base44.asServiceRole.entities.Task.count({ client_id: userId }),
     ]);
     // Same rule as the rating: the stored counter is the figure every screen
     // shows, so it is never replaced by a live count that only this endpoint
     // can compute.
     const computedTasksCompleted = targetUser.tasks_completed || completedAsWorker || 0;
-    const computedTasksPosted = completedAsClient || 0;
+    const computedTasksPosted = postedTotal || 0;
 
     return Response.json({
       user: {

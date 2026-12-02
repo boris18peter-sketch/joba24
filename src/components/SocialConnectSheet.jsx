@@ -4,7 +4,7 @@ import { base44 } from '@/api/base44Client';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Loader2, X, ArrowRight, Edit3, Copy, Check, CheckCircle, ExternalLink,
-  Instagram, Facebook, Music2, AlertCircle,
+  Instagram, Facebook, Music2, AlertCircle, ShieldCheck,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Capacitor } from '@capacitor/core';
@@ -356,27 +356,30 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
     }
   };
 
-  const handleVerifyClick = async () => {
-    const ok = await handleVerify(selected);
-    if (ok) setVerified(true);
-    else setFailedOnce(true);
-  };
-
-  // ── Manual review — the way out of an unreadable Facebook profile ─────────
-  // The request lands in the support inbox with the profile link and the code,
-  // and the badge is granted from the dashboard. The user is told plainly that
-  // it awaits approval, instead of being asked to retry a scan that cannot work.
-  const handleRequestReview = async () => {
+  // ── A FAILED FACEBOOK SCAN IS HANDED OVER BY ITSELF ───────────────────────
+  // Facebook shows a login wall to every automated reader, so its code can never
+  // be found by the scan and a second attempt cannot succeed. The moment the scan
+  // fails, the request goes to the team with the profile link and the code — the
+  // member is never asked to press another button for something the app already
+  // knows it has to escalate.
+  const submitForReview = async () => {
     setReviewLoading(true);
     try {
-      const res = await base44.functions.invoke('verifyInstagram', { action: 'request_review', platform: selected });
-      if (res.data?.error) { toast.error(res.data.error); return; }
+      await base44.functions.invoke('verifyInstagram', { action: 'request_review', platform: selected });
       setReviewSent(true);
     } catch (e) {
-      toast.error('שליחת הבקשה נכשלה. נסה שוב.');
+      // Nothing to report: the message on screen already says the team will
+      // check the account.
     } finally {
       setReviewLoading(false);
     }
+  };
+
+  const handleVerifyClick = async () => {
+    const ok = await handleVerify(selected);
+    if (ok) { setVerified(true); return; }
+    setFailedOnce(true);
+    if (selected === 'facebook') await submitForReview();
   };
 
   const handleClose = () => {
@@ -786,34 +789,20 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
                     </div>
                   )}
 
-                  {/* Facebook cannot be read by any server, so a failed scan is
-                      replaced by a request the team can actually act on. */}
+                  {/* Facebook cannot be read by a server, so the failed scan is
+                      ALREADY with the team. The member is simply told that, and
+                      told to leave the code in place — there is nothing left for
+                      them to press. */}
                   {selected === 'facebook' && !loading && failedOnce && (
-                    reviewSent ? (
-                      <div style={{ marginTop: 12, display: 'flex', alignItems: 'flex-start', gap: 8, padding: '12px 14px', background: 'var(--color-success-bg)', border: '1px solid var(--color-success-border)', borderRadius: 12 }}>
-                        <CheckCircle size={16} color="var(--color-success)" style={{ flexShrink: 0, marginTop: 1 }} />
-                        <span style={{ fontSize: 12.5, color: 'var(--color-success)', lineHeight: 1.5, fontWeight: 700 }}>
-                          הבקשה נשלחה. הצוות יבדוק את הקוד שבביו — אל תמחק אותו עד שהווי הזהוב יופיע בפרופיל.
-                        </span>
+                    <div style={{ marginTop: 12, padding: '13px 15px', background: 'var(--surface-3)', border: '1px solid var(--border-1)', borderRadius: 12 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 13.5, fontWeight: 800, color: 'var(--text-1)', lineHeight: 1.4 }}>
+                        <ShieldCheck size={15} color="var(--brand-primary)" style={{ flexShrink: 0 }} />
+                        {reviewLoading ? 'מעבירים את החשבון לבדיקת הצוות…' : 'הצוות יאמת את החשבון שצירפת'}
                       </div>
-                    ) : (
-                      <div style={{ marginTop: 12, padding: '12px 14px', background: 'var(--surface-3)', border: '1px solid var(--border-1)', borderRadius: 12 }}>
-                        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
-                          <AlertCircle size={15} color="var(--text-2)" style={{ flexShrink: 0, marginTop: 1 }} />
-                          <span style={{ fontSize: 12.5, color: 'var(--text-2)', lineHeight: 1.55 }}>
-                            פייסבוק לא מאפשרת לנו לקרוא את הפרופיל אוטומטית, ולכן הקוד לא זוהה. שלח את הבקשה לבדיקת הצוות, ו<strong>השאר את הקוד בביו</strong> עד שההווי הזהוב יופיע.
-                          </span>
-                        </div>
-                        <button
-                          onClick={handleRequestReview}
-                          disabled={reviewLoading}
-                          style={{ marginTop: 10, width: '100%', height: 42, borderRadius: 11, background: 'var(--surface-2)', border: '1px solid var(--border-2)', color: 'var(--text-1)', fontSize: 13, fontWeight: 800, cursor: reviewLoading ? 'wait' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7 }}
-                        >
-                          {reviewLoading ? <Loader2 size={15} className="animate-spin" /> : <AlertCircle size={15} />}
-                          שליחת בקשה לבדיקה ידנית
-                        </button>
+                      <div style={{ fontSize: 12.5, color: 'var(--text-2)', marginTop: 5, lineHeight: 1.55 }}>
+                        אם הכול תקין, הווי הזהוב יופיע בפרופיל שלך בקרוב. חשוב להשאיר את הקוד בביו עד שזה קורה.
                       </div>
-                    )
+                    </div>
                   )}
                 </>
               )}

@@ -9,8 +9,7 @@ import VerifiedBadge from '@/components/VerifiedBadge';
 import GoldBadge from '@/components/GoldBadge';
 import TrustCard from '@/components/TrustCard';
 import ProfileMediaGallery from '@/components/ProfileMediaGallery';
-import TaskReviewHistory from '@/components/TaskReviewHistory';
-import ReviewsSection from '@/components/profile/ReviewsSection';
+import ReviewsHistoryList from '@/components/profile/ReviewsHistoryList';
 import ProfileStatsPill from '@/components/profile/ProfileStatsPill';
 import ProfileAvatar from '@/components/profile/ProfileAvatar';
 import ProfileAboutCard from '@/components/profile/ProfileAboutCard';
@@ -71,10 +70,15 @@ export default function PublicProfile() {
     </div>
   );
 
+  // ── THE SAME FIGURES THE OWNER SEES, OR THE TWO PROFILES DISAGREE ─────────
+  // The public page used to measure "tasks posted" with the length of a 20-item
+  // list, so a member with 50 posted tasks read 20 here and 50 on their own
+  // profile. It now reads the server's own counts, which is what the owner's
+  // profile shows too.
   const liveRating = user.rating || 0;
   const liveRatingCount = user.rating_count || 0;
   const completedCount = user.tasks_completed || completedTasks.length;
-  const postedCount = postedTasks.length;
+  const postedCount = user.tasks_posted ?? postedTasks.length;
   const reviews = user.reviews || [];
   // Any CONNECTED network shows here, not only a verified one: a member who
   // connected three networks had two of them silently missing from their own
@@ -82,12 +86,13 @@ export default function PublicProfile() {
   const social = !!(user.instagram_username || user.facebook_username || user.tiktok_username);
   const verified = isUserVerified(user);
 
-  const liveUser = {
-    ...user,
-    rating: reviews.length > 0 ? (reviews.reduce((s, r) => s + r.rating, 0) / reviews.length) : liveRating,
-    rating_count: reviews.length || liveRatingCount || 0,
-  };
-  const trustScore = calculateTrustScore(liveUser, { reviews });
+  // ── ONE SCORE, COMPUTED FROM THE SAME NUMBERS AS THE OWNER'S PROFILE ──────
+  // This replaced the stored rating with the average of the review rows it had
+  // just fetched. Two averages of the same account are never the same figure:
+  // the owner's profile reads the stored rating, so the same member scored 97%
+  // there and 99% publicly. The stored rating is what every surface reads, so
+  // nothing is recomputed here.
+  const trustScore = calculateTrustScore(user, { reviews });
 
   const cities = user.preferred_cities || [];
   // Professional scope of the CURRENT Brand. The user's categories are global;
@@ -156,7 +161,7 @@ export default function PublicProfile() {
         )}
 
         {/* SECTION 2b — Reliability */}
-        <TrustCard user={liveUser} reviews={reviews} tasks={[]} isPublic />
+        <TrustCard user={user} reviews={reviews} tasks={[]} isPublic />
 
         {/* Reviews are NOT rendered inline: the block ate half the page and the
             same content is one tap away in the history sheet below — which is
@@ -292,18 +297,14 @@ export default function PublicProfile() {
               </button>
             </div>
             <div style={{ overflowY: 'auto', padding: '16px 20px 32px', display: 'flex', flexDirection: 'column', gap: 18 }} dir="rtl">
-              {/* The reviews, in the EXACT design the personal profile shows —
-                  the same component, the same order, the same props. */}
-              <ReviewsSection
+              {/* ONE list — the same component the personal profile uses, so the
+                  two never drift apart again. */}
+              <ReviewsHistoryList
                 reviews={reviews}
                 tasks={[...completedTasks, ...postedTasks]}
-                profileUserId={userId}
                 rating={liveRating}
                 scope={scope}
-                showTaskTitle
               />
-
-              <TaskReviewHistory tasks={[...completedTasks, ...postedTasks]} reviews={reviews} userId={userId} clickable={false} hidePrices scope={scope} />
             </div>
           </div>
         </div>,

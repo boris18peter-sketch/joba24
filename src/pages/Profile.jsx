@@ -14,9 +14,8 @@ import TrustCard from '@/components/TrustCard';
 import SubscriptionManager from '@/components/credits/SubscriptionManager';
 import SocialLinksSection from '@/components/SocialLinksSection';
 import ProfileSubscriptionCard from '@/components/profile/ProfileSubscriptionCard';
-import ReviewsSection from '@/components/profile/ReviewsSection';
+import ReviewsHistoryList from '@/components/profile/ReviewsHistoryList';
 import ProfileMediaGallery from '@/components/ProfileMediaGallery';
-import TaskReviewHistory from '@/components/TaskReviewHistory';
 import ProfileStatsPill from '@/components/profile/ProfileStatsPill';
 import ProfileAvatar from '@/components/profile/ProfileAvatar';
 import ProfileAboutCard from '@/components/profile/ProfileAboutCard';
@@ -157,6 +156,19 @@ export default function Profile() {
     [allPostedTasks, isPlatformBrand, currentBrandId],
   );
 
+  // ── THE PUBLISHED COUNT IS COUNTED, NOT MEASURED FROM A LIST ───────────────
+  // The list above is a 50-record window, so "tasks posted" silently stopped at
+  // 50 while the public profile — whose list was even shorter — showed its own
+  // number. Neither was the real total. This is the count itself, and it is the
+  // same figure the public profile reads from the server.
+  const { data: postedTotal = 0 } = useQuery({
+    queryKey: ['myPostedCount', me?.id],
+    queryFn: () => base44.entities.Task.count({ client_id: me.id }),
+    enabled: !!me?.id,
+    staleTime: 60000,
+    refetchOnWindowFocus: false,
+  });
+
   // Locked Jobas — the shared pending-applications query.
   const { data: myApplications = [] } = useQuery(pendingApplicationsQuery(me?.id));
   const lockedJobas = computeLockedJobas(myApplications);
@@ -170,7 +182,7 @@ export default function Profile() {
   }
 
   const completedCount = me?.tasks_completed || workerTasks.length;
-  const postedCount = postedTasks.length;
+  const postedCount = postedTotal || postedTasks.length;
   const reviewsAvg = reviews.length > 0 ? reviews.reduce((s, r) => s + r.rating, 0) / reviews.length : 0;
   const rating = (me?.rating && me.rating > 0) ? me.rating : reviewsAvg;
   const avgRating = rating > 0 ? rating.toFixed(1) : '—';
@@ -323,17 +335,15 @@ export default function Profile() {
               </button>
             </div>
             <div style={{ overflowY: 'auto', padding: '16px 20px 32px', display: 'flex', flexDirection: 'column', gap: 18 }} dir="rtl">
-              {/* The reviews, in the EXACT design the profile used to show inline */}
-              <ReviewsSection
+              {/* ONE list — reviews, and completed work that has no review yet.
+                  Two blocks used to show the same review twice. */}
+              <ReviewsHistoryList
                 reviews={reviews}
                 tasks={[...workerTasks, ...postedTasks]}
-                profileUserId={me?.id}
                 rating={rating}
                 scope={scope}
-                showTaskTitle
+                onTaskClick={openTaskSheet}
               />
-
-              <TaskReviewHistory tasks={[...workerTasks, ...postedTasks]} reviews={reviews} userId={me.id} onTaskClick={openTaskSheet} scope={scope} />
             </div>
           </div>
         </div>,
