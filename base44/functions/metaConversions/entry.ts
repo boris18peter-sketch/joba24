@@ -68,6 +68,17 @@ function sanitizeCustomData(input) {
 const CANONICAL_SITE = 'https://joba24.com';
 
 /**
+ * TEMPORARY TEST EVENTS. When the caller supplies a Meta test code, the event is
+ * sent with it: it lands in the pixel's Test Events feed and is NOT counted as a
+ * production conversion. Only the shape of a real test code is accepted, so a
+ * crafted request cannot smuggle anything else into the payload.
+ */
+function safeTestEventCode(value: unknown): string {
+  const code = String(value || '').trim().toUpperCase();
+  return /^[A-Z0-9]{4,32}$/.test(code) ? code : '';
+}
+
+/**
  * Meta REQUIRES event_source_url on a website event and rejects the entire
  * request without it. Dropping an unknown origin here therefore did not make the
  * event safer, it made it impossible: a preview or staging deployment of this
@@ -145,6 +156,7 @@ export default async function (req) {
     };
 
     event.event_source_url = safeSourceUrl(body.event_source_url);
+    const testEventCode = safeTestEventCode(body.test_event_code);
 
     // ── PREFLIGHT ────────────────────────────────────────────────────────────
     // Everything is validated and the exact payload is built, but nothing is
@@ -159,6 +171,7 @@ export default async function (req) {
         action_source: event.action_source,
         event_source_url: event.event_source_url,
         custom_data: event.custom_data,
+        test_event_code: testEventCode || null,
         user_data_keys: Object.keys(event.user_data),
       });
     }
@@ -168,7 +181,12 @@ export default async function (req) {
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ data: [event], access_token: accessToken, partner_agent: 'Base44' }),
+        body: JSON.stringify({
+          data: [event],
+          access_token: accessToken,
+          partner_agent: 'Base44',
+          ...(testEventCode ? { test_event_code: testEventCode } : {}),
+        }),
         signal: AbortSignal.timeout(10000),
       },
     );

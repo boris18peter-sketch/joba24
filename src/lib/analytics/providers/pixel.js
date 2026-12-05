@@ -70,6 +70,29 @@ function debugEnabled() {
   }
 }
 
+/**
+ * ── TEMPORARY META TEST EVENTS ──────────────────────────────────────────────
+ * Set this once in the browser console, publish ONE real task, then clear it:
+ *
+ *   localStorage.setItem('joba24_meta_test_event_code', 'TEST12345')
+ *   localStorage.removeItem('joba24_meta_test_event_code')
+ *
+ * While it is set, the server-side copy of the conversion is sent with Meta's
+ * test_event_code, so it appears in the pixel's Test Events feed instead of
+ * counting as a production conversion. Unset, nothing is added; a value that is
+ * not shaped like a Meta test code is ignored rather than forwarded.
+ */
+const TEST_EVENT_CODE_KEY = 'joba24_meta_test_event_code';
+
+function readTestEventCode() {
+  try {
+    const code = String(localStorage.getItem(TEST_EVENT_CODE_KEY) || '').trim().toUpperCase();
+    return /^[A-Z0-9]{4,32}$/.test(code) ? code : '';
+  } catch {
+    return '';
+  }
+}
+
 function readCookie(name) {
   try {
     const match = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`));
@@ -113,6 +136,7 @@ export function sendPixelConversion(eventName, params = {}, eventId, { custom = 
       custom_data: params,
       fbp: readCookie('_fbp'),
       fbc: readCookie('_fbc'),
+      test_event_code: readTestEventCode() || undefined,
     })
     .then((response) => {
       if (!debugEnabled()) return;
