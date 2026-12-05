@@ -65,15 +65,27 @@ function sanitizeCustomData(input) {
   return out;
 }
 
-function safeSourceUrl(value) {
-  if (!value) return '';
+const CANONICAL_SITE = 'https://joba24.com';
+
+/**
+ * Meta REQUIRES event_source_url on a website event and rejects the entire
+ * request without it. Dropping an unknown origin here therefore did not make the
+ * event safer, it made it impossible: a preview or staging deployment of this
+ * same app produced no server-side events at all, every call came back 400, and
+ * the failure was invisible because the caller never waits for the answer.
+ *
+ * A known origin is kept as-is. Any other deployment of this app keeps its path
+ * and is attributed to the canonical site, so the server leg works wherever the
+ * visitor actually is. The query string is always dropped: during an OAuth
+ * return it can carry an access token.
+ */
+function safeSourceUrl(value: string): string {
   try {
     const url = new URL(String(value));
-    return ALLOWED_ORIGINS.includes(url.origin)
-      ? `${url.origin}${url.pathname}`.slice(0, 500)
-      : '';
+    const origin = ALLOWED_ORIGINS.includes(url.origin) ? url.origin : CANONICAL_SITE;
+    return `${origin}${url.pathname || '/'}`.slice(0, 500);
   } catch {
-    return '';
+    return `${CANONICAL_SITE}/`;
   }
 }
 
@@ -132,8 +144,24 @@ export default async function (req) {
       custom_data: sanitizeCustomData(body.custom_data),
     };
 
-    const sourceUrl = safeSourceUrl(body.event_source_url);
-    if (sourceUrl) event.event_source_url = sourceUrl;
+    event.event_source_url = safeSourceUrl(body.event_source_url);
+
+    // ── PREFLIGHT ────────────────────────────────────────────────────────────
+    // Everything is validated and the exact payload is built, but nothing is
+    // sent. This is how the server leg is verified WITHOUT inventing a
+    // conversion in the dataset.
+    if (body.dry_run === true) {
+      return Response.json({
+        ok: true,
+        dry_run: true,
+        event_name: event.event_name,
+        event_id: event.event_id,
+        action_source: event.action_source,
+        event_source_url: event.event_source_url,
+        custom_data: event.custom_data,
+        user_data_keys: Object.keys(event.user_data),
+      });
+    }
 
     const response = await fetch(
       `https://graph.facebook.com/${GRAPH_VERSION}/${PIXEL_ID}/events`,

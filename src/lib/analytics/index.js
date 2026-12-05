@@ -124,6 +124,8 @@ async function dispatchToProvider(provider, ctx) {
  * @param {object} [params]   safe parameters (category, city, value, currency, …)
  * @param {object} [options]
  * @param {string} [options.dedupeKey] user / task / application / transaction id
+ * @param {string} [options.eventId]  override the Meta event id. Only for a
+ *   caller that must keep one id across a retry of the SAME conversion.
  * @returns {Promise<object>} small status object; never rejects
  */
 export function trackEvent(eventName, params = {}, options = {}) {
@@ -156,11 +158,23 @@ export function trackEvent(eventName, params = {}, options = {}) {
 
     const valueToSum = typeof safe.value === 'number' ? safe.value : null;
 
-    // A stable id for THIS dispatch: the entity id when the caller supplied one,
-    // otherwise a one-off. It is what lets the website pixel and the Conversions
-    // API report the same conversion as one, instead of two.
+    // ── THE EVENT ID IDENTIFIES ONE OCCURRENCE ─────────────────────────────
+    // One id is handed to every provider, which is what lets the browser pixel
+    // and its Conversions API twin be recognised by Meta as ONE conversion
+    // rather than two. It must also be DIFFERENT for every distinct occurrence:
+    // Meta discards an event whose id it has already seen, so a reused id
+    // silently DELETES the later conversion instead of counting it.
+    //
+    // A dedupe key that names a real entity (a task, an application, a payment,
+    // a user) is already a stable per-occurrence id, and keeping it is what
+    // makes a refresh or a retry count zero times rather than twice. A SESSION
+    // key ('create-task', 'task-form', 'ai-price') names a STEP, not an
+    // occurrence — every session reaches that step again — so reusing it as the
+    // id made every session after the first vanish. Those get a fresh id.
     const eventId =
-      dedupeKey || `${eventName}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+      options.eventId ||
+      (def.dedup === 'session' ? null : dedupeKey) ||
+      `${eventName}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
 
     return Promise.all(
       PROVIDERS.map((p) => dispatchToProvider(p, { def, params: safe, valueToSum, eventId, eventName }))

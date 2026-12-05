@@ -42,9 +42,13 @@ const SENT_KEY = 'joba24_meta_pixel_sent_v1';
 const MAX_SENT = 200;
 
 let installed = false;
-// The last page the app reported, so a grant that arrives mid-session can send
-// the PageView that was withheld, and a re-render cannot send it twice.
+// The page the app is on — tracked even before consent, so a grant that arrives
+// mid-session can report the page the visitor actually reached.
 let lastPageKey = null;
+// The page that was ACTUALLY reported. Kept apart from the key above so the same
+// URL can never be reported twice in one page load: a re-grant after a decline
+// used to send a second PageView for a page that had already been counted.
+let reportedPageKey = null;
 
 /** The pixel is a WEBSITE integration only; the native app has its own SDK. */
 function isWeb() {
@@ -219,7 +223,8 @@ export function pixelPageView(key) {
   const changed = key !== lastPageKey;
   lastPageKey = key;
   if (!loadPixel()) return false;
-  if (!changed) return false;
+  if (!changed || key === reportedPageKey) return false;
+  reportedPageKey = key;
   return sendPageView();
 }
 
@@ -242,7 +247,11 @@ export function initMetaPixel() {
   window.addEventListener('joba24:consent', (event) => {
     const choice = event?.detail?.choice || readConsent();
     if (choice === CONSENT_GRANTED) {
-      if (loadPixel() && lastPageKey) sendPageView();
+      // Only the page that was withheld — never a page already reported.
+      if (loadPixel() && lastPageKey && lastPageKey !== reportedPageKey) {
+        reportedPageKey = lastPageKey;
+        sendPageView();
+      }
     } else if (choice === CONSENT_DENIED) {
       revokePixel();
     }

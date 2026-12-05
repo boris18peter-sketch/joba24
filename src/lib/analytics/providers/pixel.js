@@ -61,6 +61,15 @@ const CAPI_EVENTS = new Set([
   'TaskCompleted',
 ]);
 
+/** Analytics debug switch — the same key src/lib/analytics/index.js reads. */
+function debugEnabled() {
+  try {
+    return localStorage.getItem('joba24_analytics_debug') === '1';
+  } catch {
+    return false;
+  }
+}
+
 function readCookie(name) {
   try {
     const match = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`));
@@ -93,6 +102,9 @@ export function sendPixelConversion(eventName, params = {}, eventId, { custom = 
     sourceUrl = '';
   }
 
+  // Fire-and-forget: a Meta problem must never block a publish or a signup.
+  // With analytics debug on, the server's answer is printed — the only way to
+  // confirm from a browser that the Conversions API accepted the event.
   base44.functions
     .invoke('metaConversions', {
       event_name: eventName,
@@ -102,7 +114,16 @@ export function sendPixelConversion(eventName, params = {}, eventId, { custom = 
       fbp: readCookie('_fbp'),
       fbc: readCookie('_fbc'),
     })
-    .catch(() => {});
+    .then((response) => {
+      if (!debugEnabled()) return;
+      // eslint-disable-next-line no-console
+      console.log('[Meta CAPI]', eventName, eventId, response?.data ?? response);
+    })
+    .catch((error) => {
+      if (!debugEnabled()) return;
+      // eslint-disable-next-line no-console
+      console.warn('[Meta CAPI] failed', eventName, error?.message || error);
+    });
 
   return true;
 }
