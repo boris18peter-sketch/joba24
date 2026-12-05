@@ -3,6 +3,7 @@ import { Sparkles, Loader2, Search, Wrench, Package, ChevronLeft, ChevronRight, 
 import { useLanguage } from '@/lib/LanguageContext';
 import { useGlobalCategories, globalFieldChain } from '@/lib/brand/globalCategories';
 import { analyzePrice, getRateRange, priceSignature } from '@/lib/priceInsights';
+import { trackEvent } from '@/lib/analytics';
 
 // Confidence → chip styling. Keys match the `confidence` values the engine returns.
 const CONFIDENCE_STYLE = {
@@ -170,7 +171,13 @@ export default function PriceSuggestion({ category, estimatedTime, description, 
           element, so nothing inside needs its own control. */}
       <button
         type="button"
-        onClick={() => { onAccept(amount); setApplied(true); }}
+        onClick={() => {
+          onAccept(amount);
+          setApplied(true);
+          // The publisher took the recommendation — the mid-funnel signal that
+          // the price assistant actually changed a decision.
+          trackEvent('ai_price_recommendation_used', {}, { dedupeKey: 'ai-price' });
+        }}
         style={{ ...surface, marginTop: 0, cursor: 'pointer', boxShadow: 'none', minHeight: 'unset', WebkitTapHighlightColor: 'transparent', display: 'block' }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>

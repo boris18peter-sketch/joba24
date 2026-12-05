@@ -6,6 +6,7 @@ import { isNativeLike } from '@/lib/nativeEnv';
 import { detectMobilePlatform } from '@/lib/utils';
 import { trackEvent, setAnalyticsUser, clearAnalyticsUser } from '@/lib/analytics';
 import { reportRegistration } from '@/lib/analytics/registration';
+import { trackIdentityVerified } from '@/lib/analytics/verification';
 import { applyDisplayName } from '@/lib/displayName';
 import { resolveJourneyTrack } from '@/lib/onboardingTrack';
 import { createAxiosClient } from '@base44/sdk/dist/utils/axios-client';
@@ -64,7 +65,7 @@ export const AuthProvider = ({ children }) => {
         setUser(prev => {
           if (!prev) return freshUser;
           if (prev.kyc_status !== 'approved' && freshUser.kyc_status === 'approved') {
-            trackEvent('kyc_completed', {}, { dedupeKey: freshUser.id });
+            trackIdentityVerified(freshUser.id);
           }
           if (prev.is_verified !== freshUser.is_verified ||
               prev.kyc_status !== freshUser.kyc_status ||
@@ -352,7 +353,7 @@ export const AuthProvider = ({ children }) => {
             if (!prev) return event.data;
             // Track KYCCompleted when kyc_status transitions to 'approved' via WS
             if (prev.kyc_status !== 'approved' && event.data?.kyc_status === 'approved') {
-              trackEvent('kyc_completed', {}, { dedupeKey: event.data?.id });
+              trackIdentityVerified(event.data?.id);
             }
             return prev ? { ...prev, ...event.data } : event.data;
           });
@@ -406,7 +407,7 @@ export const AuthProvider = ({ children }) => {
             setUser(prev => {
               if (!prev) return freshUser;
               if (prev.kyc_status !== 'approved' && freshUser.kyc_status === 'approved') {
-                trackEvent('kyc_completed', {}, { dedupeKey: freshUser.id });
+                trackIdentityVerified(freshUser.id);
               }
               if (prev.is_verified !== freshUser.is_verified ||
                   prev.kyc_status !== freshUser.kyc_status ||

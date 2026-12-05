@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -13,6 +13,7 @@ import GoldBadge from '@/components/GoldBadge';
 import StarRating from '@/components/profile/StarRating';
 import { profileHeroBackground } from '@/lib/profileTier';
 import { useUserProfiles } from '@/hooks/useUserProfiles';
+import { trackEvent } from '@/lib/analytics';
 
 /**
  * NewApplicantPopup — a candidate just applied to one of MY tasks.
@@ -33,6 +34,19 @@ export default function NewApplicantPopup({ task, application, onClose }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [approving, setApproving] = useState(false);
+
+  // ── THE FIRST CANDIDATE IS A MILESTONE ────────────────────────────────────
+  // Fired here, in the publisher's own browser, because this popup IS the
+  // moment a real application arrived for one of his tasks. Once per task
+  // (dedupe key = task id), so the second and later candidates add nothing.
+  useEffect(() => {
+    if (!task?.id) return;
+    trackEvent(
+      'first_application_received',
+      { category: task.category, city: task.city },
+      { dedupeKey: task.id },
+    );
+  }, [task?.id]);
 
   // ── THE CANDIDATE'S FACE SHOULD BE THERE AT ONCE ──────────────────────────
   // The photo used to arrive only after this popup had waited for the profile

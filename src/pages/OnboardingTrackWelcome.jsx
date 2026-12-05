@@ -15,6 +15,7 @@ import TrackChoice from '@/components/onboarding/TrackChoice';
 import TrackExplainer from '@/components/onboarding/TrackExplainer';
 import WorkerJoinStep from '@/components/onboarding/WorkerJoinStep';
 import { bootMark } from '@/lib/bootTrace';
+import { trackEvent } from '@/lib/analytics';
 
 /**
  * First-run entry: pick a track, then read the three explainer screens.
@@ -118,6 +119,13 @@ export default function OnboardingTrackWelcome() {
     setOnboardingTrack(next);
     setTrack(next);
     setSlideIndex(0);
+    // Which journey was chosen. Once per journey per session, so switching back
+    // and forth between the two boxes cannot inflate the funnel.
+    if (next === TRACKS.PUBLISH) {
+      trackEvent('publisher_flow_started', {}, { dedupeKey: 'publisher-flow' });
+    } else if (next === TRACKS.WORKER) {
+      trackEvent('worker_flow_started', {}, { dedupeKey: 'worker-flow' });
+    }
   };
 
   const switchTrack = () => {

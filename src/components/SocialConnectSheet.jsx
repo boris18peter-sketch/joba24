@@ -14,6 +14,7 @@ import { hasProfileAddress } from '@/lib/socialProfileUrl';
 import GoldCheckBadge from '@/components/GoldCheckBadge';
 import { useAuth } from '@/lib/AuthContext';
 import { useLanguage } from '@/lib/LanguageContext';
+import { trackEvent } from '@/lib/analytics';
 
 export const PLATFORMS = [
   {
@@ -140,6 +141,9 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
           return false;
         } else if (res.data?.verified) {
           toast.success(t('sl_verified_success', { platform: platformLabel(platform) }));
+          // Internal only: a social account was connected. Never sent to Meta —
+          // the account identifier is exactly what its policies exclude.
+          trackEvent('social_account_connected', {}, { dedupeKey: `${platform}:${res.data?.username || ''}` });
           await refresh();
           return true;
         }
@@ -227,6 +231,7 @@ export default function SocialConnectSheet({ user, onClose, initialPlatform = nu
         : await base44.functions.invoke('verifyInstagram', { action: 'oauth_verify', platform: 'instagram' });
       if (res.data?.verified) {
         toast.success(t('sl_verified_success', { platform: isFacebook ? 'Facebook' : 'Instagram' }));
+        trackEvent('social_account_connected', {}, { dedupeKey: `${isFacebook ? 'facebook' : 'instagram'}:${res.data?.username || ''}` });
         await refresh();
         setUsernameInput(res.data.username || '');
         setVerified(true);

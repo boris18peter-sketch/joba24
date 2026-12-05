@@ -39,6 +39,7 @@ import SplashVideo from '@/components/SplashVideo';
 import ConsentBanner from '@/components/ConsentBanner';
 import PermissionSheet from '@/components/PermissionSheet';
 import { lazyRetry } from '@/lib/lazyRetry';
+import MetaPixelRouteTracker from '@/components/MetaPixelRouteTracker';
 
 // Add page imports here
 // App entry — force reload to clear stale dynamic import cache
@@ -459,6 +460,9 @@ function App() {
                 <CaptureRefCode />
                 <CampaignTrackEntry />
                 <ScrollToTop />
+                {/* One Meta PageView per real navigation, and only after the
+                    visitor has granted advertising consent. */}
+                <MetaPixelRouteTracker />
                 <DeepLinkHandler />
                 {/* A task link opens in the NATIVE app (iOS Universal Links /
                     Android App Links), so the web handler above never sees it.

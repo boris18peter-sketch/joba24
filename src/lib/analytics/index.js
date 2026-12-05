@@ -91,7 +91,10 @@ function safeCall(fn) {
 }
 
 async function dispatchToProvider(provider, ctx) {
-  const providerEvent = ctx.def[provider.id];
+  // Most providers are mapped by their own column in ./events.js. The website
+  // pixel is mapped by CANONICAL event name inside ./providers/pixel.js, because
+  // its column is a whole taxonomy of its own (name + standard/custom).
+  const providerEvent = provider.id === 'pixel' ? ctx.eventName : ctx.def[provider.id];
   if (!providerEvent) return `${provider.id}: no mapping`;
 
   try {
@@ -160,7 +163,7 @@ export function trackEvent(eventName, params = {}, options = {}) {
       dedupeKey || `${eventName}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
 
     return Promise.all(
-      PROVIDERS.map((p) => dispatchToProvider(p, { def, params: safe, valueToSum, eventId }))
+      PROVIDERS.map((p) => dispatchToProvider(p, { def, params: safe, valueToSum, eventId, eventName }))
     )
       .then((results) => {
         report(eventName, results);
