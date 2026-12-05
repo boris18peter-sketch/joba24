@@ -113,6 +113,16 @@ export default async function (req) {
     if (fbp) userData.fbp = fbp;
     if (fbc) userData.fbc = fbc;
 
+    // Meta refuses an event that carries no customer-information parameter at
+    // all. The browser normally supplies the pixel's own `_fbp`, but when it has
+    // none and no request headers are available, sending would only produce a
+    // guaranteed rejection — so this is reported as skipped instead.
+    const hasIdentifier =
+      !!userData.fbp || !!userData.fbc || !!userData.client_ip_address || !!userData.client_user_agent;
+    if (!hasIdentifier) {
+      return Response.json({ ok: false, skipped: 'no_matching_parameters' });
+    }
+
     const event = {
       event_name: eventName,
       event_time: Math.floor(Date.now() / 1000),
