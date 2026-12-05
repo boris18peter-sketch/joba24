@@ -60,5 +60,15 @@ export function applyConsent(choice) {
     });
   }
 
+  // Anything that measures on the page follows the same choice — the Meta pixel
+  // starts on "granted" and removes what it wrote on "denied".
+  if (typeof window !== 'undefined') {
+    try {
+      window.dispatchEvent(new CustomEvent('joba24:consent', { detail: { choice: value } }));
+    } catch {
+      /* no CustomEvent support — the pixel reads the stored value on load */
+    }
+  }
+
   return value;
 }

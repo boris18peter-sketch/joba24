@@ -136,6 +136,50 @@ export const EVENTS = {
     dedup: 'id',
   },
 
+  /* ── Journey choice (website) ── */
+  publisher_flow_started: {
+    // The visitor picked the "I need help" journey. Meta is deliberately null:
+    // the website pixel reports it (see providers/pixel.js), the app does not.
+    meta: null,
+    firebase: 'publisher_flow_started',
+    tiktok: 'publisher_flow_started',
+    dedup: 'session',
+  },
+  worker_flow_started: {
+    meta: null,
+    firebase: 'worker_flow_started',
+    tiktok: 'worker_flow_started',
+    dedup: 'session',
+  },
+  first_application_received: {
+    // Once per task, on the publisher's device, when the first candidate
+    // arrives. Meta is null here — the pixel provider maps it.
+    meta: null,
+    firebase: 'first_application_received',
+    tiktok: 'first_application_received',
+    dedup: 'id',
+  },
+  ai_price_recommendation_used: {
+    meta: null,
+    firebase: 'ai_price_recommendation_used',
+    tiktok: 'ai_price_recommendation_used',
+    dedup: 'session',
+  },
+
+  /* ── Internal only — never transmitted to Meta ── */
+  identity_verification_completed: {
+    meta: null,
+    firebase: 'identity_verification_completed',
+    tiktok: 'identity_verification_completed',
+    dedup: 'once',
+  },
+  social_account_connected: {
+    meta: null,
+    firebase: 'social_account_connected',
+    tiktok: 'social_account_connected',
+    dedup: 'once',
+  },
+
   /* ── Monetization ── */
   purchase: {
     meta: 'fb_mobile_purchase',

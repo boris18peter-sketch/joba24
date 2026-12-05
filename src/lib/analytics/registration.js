@@ -35,6 +35,7 @@
  */
 import { Capacitor } from '@capacitor/core';
 import { trackEvent } from '@/lib/analytics';
+import { sendPixelConversion } from '@/lib/analytics/providers/pixel';
 import { MetaEvents, trackMetaEventConfirmed } from '@/lib/metaAppEvents';
 
 const SENT_PREFIX = 'meta_registration_sent_';
@@ -131,6 +132,22 @@ export function reportRegistration(user) {
     if (!isRecentAccount(user.created_date)) return;
 
     trackEvent('sign_up', {}, { dedupeKey: user.id });
+
+    // ── THE WEBSITE'S OWN REGISTRATION CONVERSION ───────────────────────────
+    // The native path below cannot run in a browser, and the generic dispatch
+    // leaves Meta out of `sign_up` on purpose, so the website reports
+    // CompleteRegistration here: once per account (the same marker the native
+    // path uses), only for a recently created account, with an event id the
+    // Conversions API twin reuses so Meta counts it once.
+    if (Capacitor.getPlatform() === 'web' && !alreadySent(user.id)) {
+      const sent = sendPixelConversion(
+        'CompleteRegistration',
+        { platform: 'web' },
+        `registration_${user.id}`,
+      );
+      if (sent) markSent(user.id);
+    }
+
     void sendMetaRegistration(user);
   } catch {
     // Analytics must never break sign-in.

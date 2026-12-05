@@ -35,9 +35,12 @@ import { metaProvider } from './providers/meta';
 import { firebaseProvider } from './providers/firebase';
 import { tiktokProvider } from './providers/tiktok';
 import { googleadsProvider } from './providers/googleads';
+import { pixelProvider } from './providers/pixel';
 
-// Provider id must match the taxonomy column name in ./events.js
-const PROVIDERS = [metaProvider, firebaseProvider, tiktokProvider, googleadsProvider];
+// Provider id must match the taxonomy column name in ./events.js.
+// `meta` is the NATIVE App Events SDK, `pixel` is the website's Meta Pixel —
+// two different integrations, each inert on the other's platform.
+const PROVIDERS = [metaProvider, pixelProvider, firebaseProvider, tiktokProvider, googleadsProvider];
 
 /* ────────────────────────────── Debug / QA ────────────────────────────── */
 
@@ -96,7 +99,7 @@ async function dispatchToProvider(provider, ctx) {
       providerEvent,
       params: ctx.params,
       valueToSum: ctx.valueToSum,
-      eventId: ctx.dedupeKey,
+      eventId: ctx.eventId,
     });
     return `${provider.id}: dispatched`;
   } catch (err) {
@@ -150,8 +153,14 @@ export function trackEvent(eventName, params = {}, options = {}) {
 
     const valueToSum = typeof safe.value === 'number' ? safe.value : null;
 
+    // A stable id for THIS dispatch: the entity id when the caller supplied one,
+    // otherwise a one-off. It is what lets the website pixel and the Conversions
+    // API report the same conversion as one, instead of two.
+    const eventId =
+      dedupeKey || `${eventName}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+
     return Promise.all(
-      PROVIDERS.map((p) => dispatchToProvider(p, { def, params: safe, valueToSum, dedupeKey }))
+      PROVIDERS.map((p) => dispatchToProvider(p, { def, params: safe, valueToSum, eventId }))
     )
       .then((results) => {
         report(eventName, results);

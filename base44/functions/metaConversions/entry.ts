@@ -1,0 +1,148 @@
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { secrets } from 'base44:runtime';
+
+/**
+ * Meta Conversions API — the server-side twin of the website pixel.
+ *
+ * It is called by the browser for the conversion events only, with the SAME
+ * event id the pixel used, so Meta counts one conversion instead of two. It
+ * never invents an event: an unknown name, an unsigned caller or a URL that is
+ * not this app's own is refused.
+ *
+ * The access token is a backend secret. Until META_CAPI_ACCESS_TOKEN is set the
+ * function answers { ok: false, skipped: 'missing_access_token' } — it never
+ * fails the caller, and it never pretends a conversion was delivered.
+ */
+
+const PIXEL_ID = '1195490106337759';
+const GRAPH_VERSION = 'v21.0';
+
+// Only these ever travel server-side — the same set the browser may report.
+const ALLOWED_EVENTS = new Set([
+  'CompleteRegistration',
+  'WorkerProfileCompleted',
+  'TaskPublished',
+  'SubmitApplication',
+  'FirstApplicationReceived',
+  'WorkerSelected',
+  'TaskCompleted',
+]);
+
+// A strict parameter whitelist, enforced here as well as in the browser, so a
+// crafted request cannot push a task description, an address or any personal
+// detail into Meta.
+const ALLOWED_PARAMS = new Set([
+  'category',
+  'city',
+  'urgency',
+  'source',
+  'content_type',
+  'currency',
+  'value',
+  'task_value',
+  'payment_value',
+  'platform',
+  'user_role',
+]);
+
+const ALLOWED_ORIGINS = ['https://joba24.com', 'https://joba24.base44.app'];
+
+function sanitizeCustomData(input) {
+  const out = {};
+  if (!input || typeof input !== 'object') return out;
+  for (const [key, raw] of Object.entries(input)) {
+    if (!ALLOWED_PARAMS.has(key)) continue;
+    if (raw === null || raw === undefined) continue;
+    if (typeof raw === 'number') {
+      if (Number.isFinite(raw)) out[key] = raw;
+    } else {
+      const value = String(raw).trim();
+      if (value) out[key] = value.slice(0, 100);
+    }
+  }
+  return out;
+}
+
+function safeSourceUrl(value) {
+  if (!value) return '';
+  try {
+    const url = new URL(String(value));
+    return ALLOWED_ORIGINS.includes(url.origin)
+      ? `${url.origin}${url.pathname}`.slice(0, 500)
+      : '';
+  } catch {
+    return '';
+  }
+}
+
+export default async function (req) {
+  try {
+    const base44 = createClientFromRequest(req);
+    const user = await base44.auth
+      .me()
+      .catch((e) => (e.status === 401 ? null : Promise.reject(e)));
+    if (!user) return Response.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
+
+    const body = await req.json().catch(() => ({}));
+    const eventName = String(body.event_name || '').trim();
+    const eventId = String(body.event_id || '').trim();
+
+    if (!ALLOWED_EVENTS.has(eventName)) {
+      return Response.json({ ok: false, error: 'Unsupported event' }, { status: 400 });
+    }
+    if (!eventId || eventId.length > 120) {
+      return Response.json({ ok: false, error: 'event_id is required' }, { status: 400 });
+    }
+
+    const accessToken = secrets.get('META_CAPI_ACCESS_TOKEN');
+    if (!accessToken) {
+      // Expected state until the token is configured. Nothing is claimed.
+      return Response.json({ ok: false, skipped: 'missing_access_token' });
+    }
+
+    const headers = req.headers;
+    const userData = {
+      client_ip_address:
+        headers.get('x-forwarded-for')?.split(',')[0]?.trim() || headers.get('cf-connecting-ip') || '',
+      client_user_agent: headers.get('user-agent') || '',
+    };
+    const fbp = String(body.fbp || '').slice(0, 200);
+    const fbc = String(body.fbc || '').slice(0, 200);
+    if (fbp) userData.fbp = fbp;
+    if (fbc) userData.fbc = fbc;
+
+    const event = {
+      event_name: eventName,
+      event_time: Math.floor(Date.now() / 1000),
+      event_id: eventId,
+      action_source: 'website',
+      user_data: userData,
+      custom_data: sanitizeCustomData(body.custom_data),
+    };
+
+    const sourceUrl = safeSourceUrl(body.event_source_url);
+    if (sourceUrl) event.event_source_url = sourceUrl;
+
+    const response = await fetch(
+      `https://graph.facebook.com/${GRAPH_VERSION}/${PIXEL_ID}/events`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ data: [event], access_token: accessToken }),
+        signal: AbortSignal.timeout(10000),
+      },
+    );
+
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      return Response.json(
+        { ok: false, error: result?.error?.message || 'Meta rejected the event' },
+        { status: 502 },
+      );
+    }
+
+    return Response.json({ ok: true, received: result?.events_received ?? 0 });
+  } catch (error) {
+    return Response.json({ ok: false, error: error.message }, { status: 500 });
+  }
+}
