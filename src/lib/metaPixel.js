@@ -32,7 +32,10 @@ import { Capacitor } from '@capacitor/core';
 import { CONSENT_GRANTED, CONSENT_DENIED, readConsent } from '@/lib/consent';
 import { readCampaign } from '@/lib/analytics/campaign';
 
-export const META_PIXEL_ID = '1195490106337759';
+// Joba24 Business Portfolio pixel. This is the ONLY pixel id the website sends
+// to: the previous pixel is retired and its id must never reappear anywhere in
+// the app, or the same conversion would be counted twice, in two datasets.
+export const META_PIXEL_ID = '1464029631951268';
 
 const INSTALLED_FLAG = '__JOBA24_META_PIXEL__';
 const SENT_KEY = 'joba24_meta_pixel_sent_v1';
@@ -139,7 +142,7 @@ export function loadPixel() {
     })(window, document, 'script', 'https://connect.facebook.net/en_US/fbevents.js');
     /* eslint-enable */
 
-    window.fbq('init', META_PIXEL_ID);
+    window.fbq('init', META_PIXEL_ID, {}, { agent: 'Base44' });
     window[INSTALLED_FLAG] = true;
     installed = true;
     ensureFbcCookie();

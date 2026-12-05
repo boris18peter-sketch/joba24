@@ -14,7 +14,9 @@ import { secrets } from 'base44:runtime';
  * fails the caller, and it never pretends a conversion was delivered.
  */
 
-const PIXEL_ID = '1195490106337759';
+// Joba24 Business Portfolio pixel — the same id the website pixel uses, so the
+// browser event and its server twin land in ONE dataset.
+const PIXEL_ID = '1464029631951268';
 const GRAPH_VERSION = 'v21.0';
 
 // Only these ever travel server-side — the same set the browser may report.
@@ -128,7 +130,7 @@ export default async function (req) {
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ data: [event], access_token: accessToken }),
+        body: JSON.stringify({ data: [event], access_token: accessToken, partner_agent: 'Base44' }),
         signal: AbortSignal.timeout(10000),
       },
     );
