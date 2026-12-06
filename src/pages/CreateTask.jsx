@@ -1804,14 +1804,33 @@ export default function CreateTask() {
           )}
           {/* One box for the job: the words and the media attached to them. */}
           <div style={{
+            position: 'relative',
             borderRadius: 12,
             border: `1px solid ${errors.description || moderationErrors.description ? '#ef4444' : 'var(--border-1)'}`,
             background: 'var(--input-bg)',
             padding: '8px 12px 6px',
           }}>
-          {/* Two lines while empty, then it grows with the text: reserving three
-              left a band of nothing between the words and the controls below. */}
-          <Textarea placeholder={contentFor(form.category)?.descriptionExample || t('ct_describe_ph')}
+          {/* ── THE EXAMPLE IS DRAWN BY THE BOX, NOT BY THE BROWSER ──────────
+              A native placeholder lives inside the field's own scroll box, so
+              the moment the field is focused iOS can scroll that box and the
+              example slides out of view — the publisher then faces an empty box
+              with no idea what to write, and the caret looks like it starts on a
+              lower line. This line is painted on the BOX instead, exactly where
+              the first line of text goes, so it is there focused or not, and it
+              disappears the instant there is a character to show. */}
+          {!form.description && (
+            <div
+              aria-hidden="true"
+              style={{
+                position: 'absolute', top: 8, insetInlineStart: 12, insetInlineEnd: 12,
+                fontSize: 16, lineHeight: 1.6, color: 'var(--pub-muted)',
+                pointerEvents: 'none', whiteSpace: 'pre-wrap',
+              }}
+            >
+              {contentFor(form.category)?.descriptionExample || t('ct_describe_ph')}
+            </div>
+          )}
+          <Textarea placeholder=""
             value={form.description}
             onChange={e => { set('description', e.target.value); setErrors(p => ({...p, description: false})); setModerationErrors(p => ({...p, description: null, categoryMismatch: null})); }}
             onBlur={() => {
@@ -1827,8 +1846,8 @@ export default function CreateTask() {
             // The field starts at a comfortable writing height and grows with the
             // text, so a detailed description is never typed inside a small box —
             // and an empty one does not take a third of the screen.
-            onInput={e => { const el = e.currentTarget; el.style.height = 'auto'; el.style.height = `${Math.min(Math.max(el.scrollHeight, 62), 320)}px`; }}
-            style={{ background: 'transparent', border: 'none', borderRadius: 0, boxShadow: 'none', padding: 0, resize: 'none', minHeight: 64, lineHeight: 1.6, fontSize: 16, fontWeight: 400 }} rows={2}
+            onInput={e => { const el = e.currentTarget; el.style.height = 'auto'; el.style.height = `${Math.min(Math.max(el.scrollHeight, 104), 360)}px`; }}
+            style={{ background: 'transparent', border: 'none', borderRadius: 0, boxShadow: 'none', padding: 0, resize: 'none', minHeight: 104, lineHeight: 1.6, fontSize: 16, fontWeight: 400 }} rows={4}
           />
           {/* Attach, dictate and categorise — one line under the text. */}
           <MediaUploader
@@ -2168,7 +2187,7 @@ export default function CreateTask() {
                   borderRadius: 12, padding: '10px 12px', marginBottom: 8,
                   fontSize: 12, color: 'var(--text-2)', fontWeight: 600, lineHeight: 1.55,
                 }}>
-                  {t('ct_price_note')}
+                  {t('ct_budget_explain')} {t('ct_price_note')}
                 </div>
               )}
               <div style={{ position: 'relative', marginBottom: 8 }}>
@@ -2195,20 +2214,19 @@ export default function CreateTask() {
           {hasActiveApplications && <p style={{ fontSize: 12, color: 'var(--color-danger)', marginBottom: 6 }}>{t('ct_price_locked')}</p>}
           {errors.price && <p style={{ fontSize: 11, color: '#ef4444', marginBottom: 6 }}>{t('ct_required')}</p>}
           {/* ── WHAT HAPPENS AFTER THE NUMBER ─────────────────────────────────
-              The two things a publisher needs before typing a price. The first
-              is a FACT — nothing is charged now — so it is short, stated plainly
-              and carries the green that means "no risk" everywhere else in the
-              app. The second explains how the offer works, which is guidance
-              rather than a promise, so it sits one step quieter underneath. */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 5 }}>
+              The one fact a publisher needs before typing a price: nothing is
+              charged now. It is short, stated plainly and carries the green that
+              means "no risk" everywhere else in the app. What the number MEANS —
+              that this is the offer, and that the publisher picks who to go with
+              — belongs with the rest of the step's explanation, one tap away in
+              the question mark beside the heading, not as a second grey line
+              nobody reads. */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
             <ShieldCheck size={16} color="var(--color-success)" strokeWidth={2.2} style={{ flexShrink: 0 }} />
             <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--color-success)' }}>
               {t('ct_no_pay_now')}
             </span>
           </div>
-          <p style={{ fontSize: 11.5, color: 'var(--pub-muted)', lineHeight: 1.5, fontWeight: 400, marginBottom: 8 }}>
-            {t('ct_budget_explain')}
-          </p>
           <PriceSuggestion
             category={form.category}
             estimatedTime={form.estimated_time}
