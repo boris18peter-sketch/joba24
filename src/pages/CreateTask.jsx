@@ -291,9 +291,12 @@ export default function CreateTask() {
     const group = (rootGroups || []).find((r) => r.key === rootKey);
     return (group?.services || []).map((s) => s.value);
   }, [rootGroups, rootKey]);
-  // One stable signature of the offered services, so the description → service
-  // sync below never restarts its timer on an unrelated re-render.
-  const serviceKeySignature = (rootServices.length ? rootServices : brandCategories.map((c) => c.value)).join('|');
+  // One stable signature of EVERY offered service, so the description → service
+  // sync below never restarts its timer on an unrelated re-render. It is
+  // deliberately NOT narrowed to the trade the publisher opened: the description
+  // decides the service, and a job that turns out to be "להרכיב שולחן" must be
+  // able to leave plumbing for the assembly trade while the text keeps growing.
+  const serviceKeySignature = brandCategories.map((c) => c.value).join('|');
   const draftTimerRef = useRef(null);
 
   // Initialize form: repost params > saved draft > defaults (edit mode initializes via useEffect)
@@ -1788,8 +1791,7 @@ export default function CreateTask() {
         {fieldOn('description') && (
         <div ref={fieldRefs.description} style={errors.description ? { borderRadius: 18, outline: '2px solid #ef4444', outlineOffset: 4 } : undefined}>
         <SectionCard>
-          {/* The question the publisher is answering, at the weight of a heading.
-              Everything else this box offers lives on its own bottom row. */}
+          {/* The question, at the weight of a heading. */}
           <div style={{ marginBottom: 8 }}>
             <Label style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--text-1)', margin: 0 }}>{t('ct_describe_task')}</Label>
           </div>
@@ -1799,18 +1801,15 @@ export default function CreateTask() {
               {t('recording_press_stop')}
             </div>
           )}
-          {/* ── ONE BOX FOR THE JOB: THE WORDS AND THEIR MEDIA ────────────────
-              The photo/video controls were a block of their own under the text —
-              a heading, a divider and two large tiles, i.e. a screen-height of
-              scrolling to say "a photo is part of describing the job". They are
-              the toolbar of THIS box now: the description and the media attached
-              to it are one thing in one frame, with nothing to scroll past. */}
+          {/* One box for the job: the words and the media attached to them. */}
           <div style={{
             borderRadius: 12,
             border: `1px solid ${errors.description || moderationErrors.description ? '#ef4444' : 'var(--border-1)'}`,
             background: 'var(--input-bg)',
             padding: '8px 12px 6px',
           }}>
+          {/* Two lines while empty, then it grows with the text: reserving three
+              left a band of nothing between the words and the controls below. */}
           <Textarea placeholder={contentFor(form.category)?.descriptionExample || t('ct_describe_ph')}
             value={form.description}
             onChange={e => { set('description', e.target.value); setErrors(p => ({...p, description: false})); setModerationErrors(p => ({...p, description: null, categoryMismatch: null})); }}
@@ -1827,11 +1826,10 @@ export default function CreateTask() {
             // The field starts at a comfortable writing height and grows with the
             // text, so a detailed description is never typed inside a small box —
             // and an empty one does not take a third of the screen.
-            onInput={e => { const el = e.currentTarget; el.style.height = 'auto'; el.style.height = `${Math.min(Math.max(el.scrollHeight, 82), 320)}px`; }}
-            style={{ background: 'transparent', border: 'none', borderRadius: 0, boxShadow: 'none', padding: 0, resize: 'none', minHeight: 82, lineHeight: 1.55, fontSize: 15, fontWeight: 400 }} rows={3}
+            onInput={e => { const el = e.currentTarget; el.style.height = 'auto'; el.style.height = `${Math.min(Math.max(el.scrollHeight, 62), 320)}px`; }}
+            style={{ background: 'transparent', border: 'none', borderRadius: 0, boxShadow: 'none', padding: 0, resize: 'none', minHeight: 62, lineHeight: 1.55, fontSize: 15, fontWeight: 400 }} rows={2}
           />
-          {/* Attach, dictate and categorise: the three things a publisher does
-              while describing the job, on the one line under the text. */}
+          {/* Attach, dictate and categorise — one line under the text. */}
           <MediaUploader
             images={form.images} videoUrl={form.video_url}
             onImagesChange={imgs => set('images', imgs)} onVideoChange={url => set('video_url', url)}

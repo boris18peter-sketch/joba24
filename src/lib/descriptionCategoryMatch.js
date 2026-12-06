@@ -66,16 +66,24 @@ export function bestServiceForText({ text, services, keywordsFor, map, currentKe
   const current = scores.find((entry) => entry.key === currentKey);
   if (current && !currentKeywords.length) return currentKey;
 
-  // The service already chosen is read with the generous reading, so a choice
-  // that plausibly fits the text is never traded away for another one.
-  if (current && (current.score > 0
-      || textMentions(combined, currentKeywords, { fuzzy: true }))) {
-    return currentKey;
-  }
-
   const best = scores
     .filter((entry) => entry.score > 0)
     .sort((a, b) => (b.score - a.score) || (a.depth - b.depth))[0];
+
+  // The service already chosen is read with the generous reading, so a choice
+  // that plausibly fits the text is never traded away for a weaker one — but it
+  // is only kept while it is still the STRONGEST match. The text is written one
+  // word at a time, so a service decided early must keep following it: once
+  // another offered service matches more of the text than the chosen one does,
+  // the choice moves. A fuzzy-only fit (no exact keyword, score 0) is kept
+  // unless the other service matches at least twice as clearly.
+  if (current) {
+    const keeps = current.score > 0
+      || textMentions(combined, currentKeywords, { fuzzy: true });
+    const threshold = current.score > 0 ? current.score : 1;
+    if (keeps && (!best || best.score <= threshold)) return currentKey;
+    if (!keeps && !best) return null;
+  }
 
   return best ? best.key : null;
 }

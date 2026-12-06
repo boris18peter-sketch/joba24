@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Loader2, X, Camera, ImagePlus, Video, Upload } from 'lucide-react';
+import { Loader2, X, Camera, ImagePlus, Video } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import MediaLightbox from '@/components/MediaLightbox';
 import VideoThumb from '@/components/VideoThumb';
@@ -15,7 +15,9 @@ import { permissionState, showPermissionPopup } from '@/lib/permissionPopup';
  * There were three pills on this row (צילום / וידאו / העלאה) and they all
  * answered the same question — "how do I attach something?" — so the row read as
  * three competing buttons and ate the width the category needed. There is now
- * ONE upload icon, and the three ways in are the choices behind it: a photo from
+ * ONE MEDIA icon (a picture with a plus — the same language as an attach
+ * control everywhere else, so it reads as "you can add media here" at a
+ * glance), and the three ways in are the choices behind it: a photo from
  * the camera, a recorded video, or a file from the device. Nothing about the
  * upload, the limits or the camera changed.
  *
@@ -153,8 +155,14 @@ export default function PublishMediaUploader({
   ];
 
   return (
-    <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid var(--border-1)' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+    <div style={{ marginTop: 6, paddingTop: 8, borderTop: '1px solid var(--border-1)' }}>
+      {/* ── ONE ROW, FILLED EDGE TO EDGE ─────────────────────────────────────
+          The controls used to sit at the start of the row with a flexible spacer
+          after them, so whatever width the category did not take was left as an
+          empty band on one side. The category now GROWS into that space (see
+          CategoryServiceSelector), so the two square actions and the category
+          fill the row exactly, with one even gap between each of them. */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         {showUpload && (
           <button
             type="button"
@@ -164,11 +172,10 @@ export default function PublishMediaUploader({
             aria-label="הוספת מדיה"
             title="הוספת מדיה"
           >
-            {uploading ? <Loader2 size={17} className="animate-spin" /> : <Upload size={17} strokeWidth={2.2} />}
+            {uploading ? <Loader2 size={17} className="animate-spin" /> : <ImagePlus size={17} strokeWidth={2.2} />}
           </button>
         )}
         {actions}
-        <span style={{ flex: 1, minWidth: 4 }} />
         {trailing}
       </div>
 
