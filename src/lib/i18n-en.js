@@ -571,7 +571,7 @@ export const en = {
     recording_press_stop: 'Recording... press stop when done',
     media: 'Media',
     add_photos_video: 'Add photos / video',
-    price_label: 'Price',
+    price_label: 'What is the task budget?',
     publishing_btn: 'Publishing...',
     save_and_repost: 'Save & repost',
     save_changes: 'Save changes',

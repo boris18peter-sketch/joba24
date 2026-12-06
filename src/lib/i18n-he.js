@@ -600,7 +600,7 @@ export const he = {
     recording_press_stop: 'מקליט... לחץ עצור כשסיימת',
     media: 'מדיה',
     add_photos_video: 'הוסף תמונות / סרטון',
-    price_label: 'כמה תרצה לשלם?',
+    price_label: 'מה התקציב למשימה?',
     publishing_btn: 'מפרסם...',
     save_and_repost: 'שמור ופרסם שוב',
     save_changes: 'שמור שינויים',

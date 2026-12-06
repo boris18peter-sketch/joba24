@@ -80,13 +80,13 @@ export default function PriceSuggestion({ category, estimatedTime, description, 
       const r = getRateRange(category, isHourly);
       return { min: r.min, max: r.max, reason: t('ps_market_fallback'), confidence: 'low' };
     };
-    // ── THE CARD ANSWERS AT ONCE, THEN REFINES ──────────────────────────────
-    // The tailored figure is an AI call and takes several seconds. Until it
-    // arrived the card was a bare "מנתחים…" strip, which read as the app being
-    // stuck — and an empty box where a price should be is exactly what confused
-    // publishers. The category's market range is known instantly, so it is shown
-    // immediately as the answer and replaced by the tailored one when it lands.
-    setResult({ ...fallback(), provisional: true });
+    // ── ONE NUMBER, AND ONLY WHEN IT IS FINAL ───────────────────────────────
+    // This used to show the category's market range instantly and then replace
+    // it with the tailored figure a few seconds later. Two answers in a row read
+    // as the recommendation changing its mind, and the first one was written for
+    // text that had already moved on. Nothing is shown until the calculation for
+    // THIS text has finished.
+    setResult(null);
     const timer = setTimeout(async () => {
       try {
         const res = await analyzePrice({
@@ -113,22 +113,11 @@ export default function PriceSuggestion({ category, estimatedTime, description, 
     marginTop: 8,
   };
 
-  // ── STATE 1 — NOT ENOUGH DETAILS YET ──────────────────────────────────────
-  if (!ready) {
-    return (
-      <div dir={isRTL ? 'rtl' : 'ltr'} style={surface}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <Sparkles size={13} color="var(--brand-primary)" style={{ flexShrink: 0 }} />
-          <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-1)' }}>
-            {t('ps_title', 'המלצת מחיר AI')}
-          </span>
-        </div>
-        <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--text-2)', lineHeight: 1.5, fontWeight: 400 }}>
-          {t('ps_need_more', 'הוסף פרטים על המשימה ונמליץ לך על מחיר מתאים.')}
-        </p>
-      </div>
-    );
-  }
+  // ── NOTHING UNTIL THERE IS SOMETHING TO CALCULATE ────────────────────────
+  // The card used to open before the description existed, offering to recommend
+  // a price for a task nobody had described yet. It now appears only once there
+  // is a description (or the category's own answers) to calculate from.
+  if (!ready) return null;
 
   // ── STATE 2 — ANALYSING ───────────────────────────────────────────────────
   if (!result) {
@@ -205,18 +194,6 @@ export default function PriceSuggestion({ category, estimatedTime, description, 
         <div style={{ fontSize: 10.5, color: 'var(--text-2)', fontWeight: 400, marginTop: 1 }}>
           {t('ps_based_on_your_input', 'בהתבסס על פרטי המשימה שהזנת')}
         </div>
-
-        {/* A market figure is already on screen; this says the tailored one is
-            still on its way, so the number changing a moment later is expected
-            rather than a glitch. */}
-        {result.provisional && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 3 }}>
-            <Loader2 size={11} className="animate-spin" color="var(--brand-primary)" style={{ flexShrink: 0 }} />
-            <span style={{ fontSize: 10.5, color: 'var(--text-2)', fontWeight: 500 }}>
-              {t('ps_refining', 'מעדכנים לפי פרטי המשימה…')}
-            </span>
-          </div>
-        )}
 
         {/* THE AFFORDANCE — a chevron before, a single tick after */}
         <div style={{

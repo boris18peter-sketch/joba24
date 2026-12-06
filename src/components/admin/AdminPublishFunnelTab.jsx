@@ -7,6 +7,8 @@ import { Loader2, TrendingDown, Megaphone, UserX, Users, CheckCircle2 } from 'lu
 import FunnelSegmentTable from '@/components/admin/funnel/FunnelSegmentTable';
 import TrackingHealth from '@/components/admin/funnel/TrackingHealth';
 import AdminDateRange, { rangeBounds, rangeLabel } from '@/components/admin/AdminDateRange';
+import FunnelFilters from '@/components/admin/funnel/FunnelFilters';
+import CampaignLinks from '@/components/admin/funnel/CampaignLinks';
 
 /**
  * Admin — where publishing attempts stop.
@@ -134,17 +136,39 @@ export default function AdminPublishFunnelTab() {
     }
   };
 
-  const total = events.length;
+  // ── WHICH ATTEMPTS ARE ON SCREEN ─────────────────────────────────────────
+  // Every figure below is computed from this selection, so a drop-off can be
+  // read for one campaign, one category or one device instead of only for the
+  // whole mix — which is the difference between "people leave" and "this ad's
+  // people leave". The date window above still applies to everything.
+  const [filters, setFilters] = useState({ q: '', source: '', step: '', category: '', city: '', account: '', device: '' });
+  const filtered = events.filter(e => {
+    if (filters.source && sourceLabel(e) !== filters.source) return false;
+    if (filters.step && e.furthest_step !== filters.step) return false;
+    if (filters.category && (e.category || '') !== filters.category) return false;
+    if (filters.city && (e.city || '') !== filters.city) return false;
+    const hasAccount = !!(e.user_id || e.has_account);
+    if (filters.account === 'signed' && !hasAccount) return false;
+    if (filters.account === 'guest' && hasAccount) return false;
+    if (filters.device && e.device !== filters.device) return false;
+    if (filters.q.trim()) {
+      const hay = `${nameOf(e)} ${e.category || ''} ${e.city || ''} ${e.landing_url || ''} ${e.utm_campaign || ''}`.toLowerCase();
+      if (!hay.includes(filters.q.trim().toLowerCase())) return false;
+    }
+    return true;
+  });
+
+  const total = filtered.length;
   const stepIndex = (e) => (typeof e.furthest_step_index === 'number' ? e.furthest_step_index : 0);
 
   // Reached-at-least-N. Because the stored step is the FURTHEST one, everyone
   // who got past a step is counted in it — which is what makes the bars a
   // funnel rather than eight unrelated totals.
-  const reached = STEPS.map((_, i) => events.filter(e => stepIndex(e) >= i).length);
-  const published = events.filter(e => e.furthest_step === 'published').length;
-  const neverSignedIn = events.filter(e => !e.user_id && !e.has_account).length;
-  const signedIn = events.filter(e => !!e.user_id || e.has_account).length;
-  const fromCampaign = events.filter(e => !!e.source_track).length;
+  const reached = STEPS.map((_, i) => filtered.filter(e => stepIndex(e) >= i).length);
+  const published = filtered.filter(e => e.furthest_step === 'published').length;
+  const neverSignedIn = filtered.filter(e => !e.user_id && !e.has_account).length;
+  const signedIn = filtered.filter(e => !!e.user_id || e.has_account).length;
+  const fromCampaign = filtered.filter(e => !!e.source_track).length;
 
   const conversion = total ? Math.round((published / total) * 1000) / 10 : 0;
 
@@ -170,8 +194,22 @@ export default function AdminPublishFunnelTab() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }} dir="rtl">
 
+      {/* The links a campaign is built from, beside the report that measures them */}
+      <CampaignLinks />
+
       {/* Range — quick windows plus an exact from/to period */}
       <AdminDateRange value={range} onChange={setRange} />
+
+      {events.length > 0 && (
+        <FunnelFilters
+          events={events}
+          value={filters}
+          onChange={setFilters}
+          shown={filtered.length}
+          total={events.length}
+          sourceLabel={sourceLabel}
+        />
+      )}
 
       {/* Is the funnel empty, or is the instrument broken? Answered before any
           other number on this screen is worth reading. */}
@@ -188,10 +226,12 @@ export default function AdminPublishFunnelTab() {
           borderRadius: 16, padding: '32px 20px', textAlign: 'center',
         }}>
           <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-1)', marginBottom: 6 }}>
-            אין עדיין ניסיונות פרסום בטווח הזה
+            {events.length > 0 ? 'אין ניסיונות שמתאימים לסינון' : 'אין עדיין ניסיונות פרסום בטווח הזה'}
           </div>
           <div style={{ fontSize: 13, color: 'var(--text-2)', lineHeight: 1.6 }}>
-            הנתונים יופיעו מכאן והלאה — המעקב נרשם מרגע שהשתחררה הגרסה הזו.
+            {events.length > 0
+              ? 'יש ניסיונות בטווח — נקו את הסינון או בחרו ערכים אחרים.'
+              : 'הנתונים יופיעו מכאן והלאה — המעקב נרשם מרגע שהשתחררה הגרסה הזו.'}
           </div>
         </div>
       ) : (
@@ -274,7 +314,7 @@ export default function AdminPublishFunnelTab() {
           <FunnelSegmentTable
             title="לפי מקור תנועה"
             subtitle="אותו פאנל, מפוצל לפי הקמפיין שהביא את המבקר. כך רואים איזה קישור מחזיר אנשים שמתחילים לכתוב — ואיזה מחזיר קליקים בלבד."
-            rows={events}
+            rows={filtered}
             labelOf={sourceLabel}
             emptyLabel="לא נרשם מקור"
           />
@@ -282,7 +322,7 @@ export default function AdminPublishFunnelTab() {
           <FunnelSegmentTable
             title="לפי קטגוריה"
             subtitle="הקטגוריה שנבחרה בטופס. שתי הקטגוריות של הקמפיין — הנדימן והרכבות — מופיעות כאן בנפרד."
-            rows={events}
+            rows={filtered}
             labelOf={(e) => e.category}
             emptyLabel="ללא קטגוריה"
           />
@@ -294,7 +334,7 @@ export default function AdminPublishFunnelTab() {
           <FunnelSegmentTable
             title="לפי קישור נחיתה"
             subtitle="זיהוי מדויק: הנתיב והפרמטרים של הקישור שעליו נחת המבקר. שתי שורות נפרדות = שני קישורים שונים, גם אם הקטגוריה זהה."
-            rows={events}
+            rows={filtered}
             labelOf={landingLabel}
             emptyLabel="לא נרשם קישור"
           />
@@ -314,7 +354,7 @@ export default function AdminPublishFunnelTab() {
                   </tr>
                 </thead>
                 <tbody>
-                  {events.slice(0, 50).map(e => (
+                  {filtered.slice(0, 50).map(e => (
                     <tr key={e.id} style={{ borderTop: '1px solid var(--border-1)' }}>
                       <td style={{ padding: '8px 12px', color: 'var(--text-2)', whiteSpace: 'nowrap' }}>
                         {e.first_seen_at ? format(new Date(e.first_seen_at), 'd בMMM, HH:mm', { locale: he }) : '—'}
@@ -338,9 +378,9 @@ export default function AdminPublishFunnelTab() {
                 </tbody>
               </table>
             </div>
-            {events.length > 50 && (
+            {filtered.length > 50 && (
               <div style={{ padding: '10px 16px', fontSize: 11, color: 'var(--text-3)' }}>
-                מוצגים 50 הניסיונות האחרונים מתוך {events.length} בטווח.
+                מוצגים 50 הניסיונות האחרונים מתוך {filtered.length} בסינון הנוכחי.
               </div>
             )}
           </div>

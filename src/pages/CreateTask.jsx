@@ -47,6 +47,7 @@ import SectionCard from '@/components/publish/SectionCard';
 import PublishRequirementsCard from '@/components/publish/PublishRequirementsCard';
 import PublishStoryCard from '@/components/publish/PublishStoryCard';
 import PublishStepIntro from '@/components/publish/PublishStepIntro';
+import PublishCategoryRow from '@/components/publish/PublishCategoryRow';
 import PublishHelpVideo from '@/components/publish/PublishHelpVideo';
 import { showPermissionPopup } from '@/lib/permissionPopup';
 import PublishMediaUploader from '@/components/publish/PublishMediaUploader';
@@ -621,9 +622,15 @@ export default function CreateTask() {
   const STEP_CONTAINERS = { schedule: ['expiry', 'urgency', 'exact_datetime'] };
   const wizardSectionKeys = sectionOrder.filter(key =>
     (STEP_CONTAINERS[key] || [key]).some(fieldOn));
-  // Step 0 is the service choice — its own card, outside the section list.
-  const wizardTotal = 1 + wizardSectionKeys.length;
-  const wizardKey = stepIdx > 0 ? wizardSectionKeys[stepIdx - 1] : null;
+  // ── THE SERVICE IS NOT A STEP ANY MORE ────────────────────────────────────
+  // Choosing a category used to be the slider's first screen: a taxonomy
+  // question asked before the publisher had written a word about the job, and
+  // the one step standing between a visitor and publishing. The description
+  // decides the service now (useServiceSync) and shows it inside its own card,
+  // where it can be changed by hand — so every step below is a section of the
+  // task itself, and the form is one screen shorter.
+  const wizardTotal = Math.max(1, wizardSectionKeys.length);
+  const wizardKey = wizardSectionKeys[stepIdx] || null;
 
   const wizardScrollRef = useRef(null);
   // A new step starts at the top: the previous step's scroll position would
@@ -856,7 +863,6 @@ export default function CreateTask() {
   // string means the step is done and the bar may move on — so the button's
   // disabled state and the sentence under it can never disagree.
   const wizardMissing = (() => {
-    if (stepIdx === 0) return form.category ? '' : 'בחירת סוג השירות';
     if (!wizardKey) return '';
     if (!requiredFieldOrder().includes(wizardKey)) return '';
     if (requiredValues()[wizardKey]) return '';
@@ -944,7 +950,7 @@ export default function CreateTask() {
     if (isSliderForm) {
       const first = requiredFieldOrder().find(k => errs[k]);
       const target = wizardSectionKeys.indexOf(first);
-      if (target >= 0) { setStepIdx(target + 1); return; }
+      if (target >= 0) { setStepIdx(target); return; }
     }
     focusFirstMissingField(errs);
   };
@@ -953,7 +959,7 @@ export default function CreateTask() {
     setShowErrorBanner(true);
     if (isSliderForm) {
       const target = wizardSectionKeys.indexOf('category_form');
-      if (target >= 0) { setStepIdx(target + 1); return; }
+      if (target >= 0) { setStepIdx(target); return; }
     }
     fieldRefs.categoryForm.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
@@ -976,7 +982,10 @@ export default function CreateTask() {
     // the checks below read the service's own questions, so running them against
     // a choice that is being replaced would report a field that no longer exists.
     if (serviceSync.sync()) {
-      fieldRefs.categoryPicker.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      // The service lives in the description card now, so "go to the category"
+      // means "go to the step that holds it".
+      if (isSliderForm) setStepIdx(Math.max(0, wizardSectionKeys.indexOf('description')));
+      else fieldRefs.categoryPicker.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       toast.info('השירות עודכן לפי מה שכתבת — בדקו ואשרו, ואז נסו לפרסם שוב');
       return;
     }
@@ -986,7 +995,10 @@ export default function CreateTask() {
       // Nothing filled in yet? The service choice IS the missing field, so that
       // is where the user is taken — never a toast they might not even see.
       setShowErrorBanner(true);
-      fieldRefs.categoryPicker.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      // The service lives in the description card now, so "go to the category"
+      // means "go to the step that holds it".
+      if (isSliderForm) setStepIdx(Math.max(0, wizardSectionKeys.indexOf('description')));
+      else fieldRefs.categoryPicker.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       toast.error('יש לבחור שירות זמין במותג');
       return;
     }
@@ -1254,7 +1266,10 @@ export default function CreateTask() {
         || t('ct_publish_err');
       setPublishError(reason);
       setShowErrorBanner(true);
-      fieldRefs.categoryPicker.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      // The service lives in the description card now, so "go to the category"
+      // means "go to the step that holds it".
+      if (isSliderForm) setStepIdx(Math.max(0, wizardSectionKeys.indexOf('description')));
+      else fieldRefs.categoryPicker.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       toast.error(reason);
       return;
     }
@@ -1678,7 +1693,7 @@ export default function CreateTask() {
             the content it belongs to. */}
         {isSliderForm && (
           <div key={stepIdx} className="j-step-in">
-            <PublishStepIntro stepKey={stepIdx === 0 ? 'category' : wizardKey} fieldOn={fieldOn} />
+            <PublishStepIntro stepKey={wizardKey} fieldOn={fieldOn} />
           </div>
         )}
 
@@ -1717,29 +1732,6 @@ export default function CreateTask() {
             <AlertTriangle size={16} color="var(--color-danger)" style={{ flexShrink: 0, marginTop: 1 }} />
             <p style={{ fontSize: 13, color: 'var(--color-danger)', margin: 0, lineHeight: 1.6, fontWeight: 700 }}>🛡️ {moderationErrors.images}</p>
           </div>
-        )}
-
-        {/* Category — the slider's first step; always on screen in classic mode */}
-        {(!isSliderForm || stepIdx === 0) && (
-        <div className="j-step-in" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <SectionCard>
-          <Label style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--text-1)', display: 'block', marginBottom: 8 }}>{t('ct_category')}</Label>
-          <div ref={fieldRefs.categoryPicker}>
-          <CategoryServiceSelector value={form.category} allowHistorical={isEditMode} onRootChange={setRootKey} onChange={val => {
-            set('category', val);
-            setCategoryDetails({});
-            setExtraFieldsText('');
-            set('category_details', {});
-            setModerationErrors(p => ({ ...p, categoryMismatch: null }));
-            // A new category is a new task: the description drops the sentence
-            // written for the old one and follows the new choices from here on,
-            // with no button press.
-            autoDescription.resetForCategory();
-          }} />
-          </div>
-        </SectionCard>
-
-        </div>
         )}
 
         {/* Worker count hint — removed per design decision */}
@@ -1835,18 +1827,29 @@ export default function CreateTask() {
           {errors.description && <p style={{ fontSize: 11, color: '#ef4444', marginTop: 4 }}>{t('ct_required')}</p>}
           {moderationErrors.description && <p style={{ fontSize: 11, color: '#ef4444', marginTop: 4 }}>🛡️ {moderationErrors.description}</p>}
 
-          {/* Auto-detected category chip */}
-          {form.description && form.category && form.category !== 'other' && (
-            <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={{ fontSize: 11, color: 'var(--text-3)' }}>{t('ct_detected_cat')}</span>
-              <span style={{
-                background: 'linear-gradient(135deg, var(--brand-primary-light), var(--brand-primary-light))', border: '1px solid var(--border-2)',
-                borderRadius: 10, padding: '3px 10px', fontSize: 12, fontWeight: 700, color: 'var(--brand-primary)',
-              }}>
-                🏷️ {getCategoryLabel(form.category, t)}
-              </span>
-            </div>
-          )}
+          {/* ── THE SERVICE, INSIDE THE DESCRIPTION ────────────────────────
+              The choice was a screen of its own BEFORE the text was written.
+              It is made from the text now, shown here, and tappable to
+              override — one step less, and no taxonomy question in front of a
+              publisher who has not described the job yet. */}
+          <div ref={fieldRefs.categoryPicker}>
+            <PublishCategoryRow
+              value={form.category}
+              allowHistorical={isEditMode}
+              onRootChange={setRootKey}
+              onChange={val => {
+                set('category', val);
+                setCategoryDetails({});
+                setExtraFieldsText('');
+                set('category_details', {});
+                setModerationErrors(p => ({ ...p, categoryMismatch: null }));
+                // A new category is a new task: the description drops the
+                // sentence written for the old one and follows the new choices
+                // from here on, with no button press.
+                autoDescription.resetForCategory();
+              }}
+            />
+          </div>
 
           {/* The description writes itself from the choices above, so the field
               says so while that is true — and offers the one deliberate way back
