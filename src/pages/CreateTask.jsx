@@ -245,6 +245,9 @@ export default function CreateTask() {
   // is a RULE rather than a reassurance (both sides honour the agreed price),
   // so it is offered on demand instead of taking a row of its own.
   const [showPriceHelp, setShowPriceHelp] = useState(false);
+  // The description's one line of guidance sits behind a question mark beside
+  // its heading, exactly as the budget step explains itself.
+  const [showDescHelp, setShowDescHelp] = useState(false);
   // BrandCategory is the authoritative source for the categories THIS Brand
   // offers (falls back to the platform catalogue). A brand-specific category is
   // persisted on the Task as 'other' with its brand key kept in category_details.
@@ -1768,9 +1771,31 @@ export default function CreateTask() {
         <div ref={fieldRefs.description} style={errors.description ? { borderRadius: 18, outline: '2px solid #ef4444', outlineOffset: 4 } : undefined}>
         <SectionCard>
           {/* The question, at the weight of a heading. */}
-          <div style={{ marginBottom: 8 }}>
-            <Label style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--text-1)', margin: 0 }}>{t('ct_describe_task')}</Label>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
+            <Label className="j-pubhead" style={{ margin: 0 }}>{t('ct_describe_task')}</Label>
+            <button
+              type="button"
+              onClick={() => setShowDescHelp(v => !v)}
+              aria-label={t('ct_desc_ai_hint')}
+              aria-expanded={showDescHelp}
+              className="j-icon-btn"
+              style={{
+                background: 'none', border: 'none', padding: 0, cursor: 'pointer',
+                display: 'flex', alignItems: 'center', color: 'var(--text-3)',
+              }}
+            >
+              <HelpCircle size={17} />
+            </button>
           </div>
+          {showDescHelp && (
+            <div style={{
+              background: 'var(--surface-3)', border: '1px solid var(--border-1)',
+              borderRadius: 12, padding: '10px 12px', marginBottom: 8,
+              fontSize: 13, color: 'var(--text-2)', fontWeight: 600, lineHeight: 1.55,
+            }}>
+              {t('ct_desc_ai_hint')}
+            </div>
+          )}
           {recording && (
             <div style={{ background: '#fee2e2', borderRadius: 10, padding: '8px 12px', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--color-danger)', fontWeight: 700 }}>
               <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--color-danger)', display: 'inline-block' }} />
@@ -1839,12 +1864,6 @@ export default function CreateTask() {
               </button>
             </div>
           )}
-          {/* A gentle nudge, not a requirement: the AI reads the description and
-              the photos, so saying so once is what makes a publisher write more. */}
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 5, marginTop: 6, fontSize: 13, fontWeight: 400, lineHeight: 1.5, color: 'var(--pub-muted)' }}>
-            <Sparkles size={13} color="var(--brand-primary)" style={{ flexShrink: 0, marginTop: 2 }} />
-            {t('ct_desc_ai_hint')}
-          </div>
           {checkingModeration === 'description' && <p style={{ fontSize: 11, color: 'var(--brand-primary)', marginTop: 4 }}>{t('ct_checking')}</p>}
           {errors.description && <p style={{ fontSize: 11, color: '#ef4444', marginTop: 4 }}>{t('ct_required')}</p>}
           {moderationErrors.description && <p style={{ fontSize: 11, color: '#ef4444', marginTop: 4 }}>🛡️ {moderationErrors.description}</p>}
@@ -1918,7 +1937,7 @@ export default function CreateTask() {
         {void (sections.location_name = (<>
         {fieldOn('location_name') && (
         <SectionCard>
-          <Label style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--text-1)', display: 'block', marginBottom: 8 }}>{t('ct_location_req')}</Label>
+          <Label className="j-pubhead" style={{ display: 'block', marginBottom: 8 }}>{t('ct_location_req')}</Label>
           <div ref={fieldRefs.location_name}>
             <AddressAutocomplete
               value={form.location_name}
@@ -2010,7 +2029,7 @@ export default function CreateTask() {
         <SectionCard>
           <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 4 }}>
             <ShieldCheck size={14} color="var(--color-success)" strokeWidth={1.8} />
-            <Label className="text-sm font-bold" style={{ color: 'var(--text-1)', margin: 0 }}>{t('ct_worker_verify')}</Label>
+            <Label className="j-pubhead" style={{ margin: 0 }}>{t('ct_worker_verify')}</Label>
           </div>
           <div style={{ fontSize: 11, color: 'var(--text-3)', marginBottom: 10, lineHeight: 1.5 }}>
             {t('ct_verify_help')}
@@ -2061,7 +2080,7 @@ export default function CreateTask() {
         <SectionCard>
           {isHourly ? (
             <>
-              <Label className="text-sm font-bold mb-2 block" style={{ color: 'var(--text-1)' }}>{t('ct_price_hour')}</Label>
+              <Label className="j-pubhead" style={{ display: 'block', marginBottom: 8 }}>{t('ct_price_hour')}</Label>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
                 <div>
                   <Input type="text" inputMode="numeric" pattern="[0-9]*" placeholder="50"
@@ -2126,7 +2145,7 @@ export default function CreateTask() {
                   it follows the writing direction instead of being pinned to a
                   screen edge. */}
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
-                <Label style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--text-1)' }}>
+                <Label className="j-pubhead" style={{ margin: 0 }}>
                   {t('price_label')} *
                 </Label>
                 <button
@@ -2246,7 +2265,7 @@ export default function CreateTask() {
         <div style={{ marginBottom: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 4 }}>
             <CreditCard size={14} color="var(--text-3)" strokeWidth={1.8} />
-            <Label className="text-sm font-bold" style={{ color: 'var(--text-1)', margin: 0 }}>{t('ct_how_pay')}</Label>
+            <Label className="j-pubhead" style={{ margin: 0 }}>{t('ct_how_pay')}</Label>
           </div>
           <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 10, padding: '9px 12px', fontSize: 13, color: '#166534', fontWeight: 600, lineHeight: 1.5 }}>
             {t('ct_pay_note')}
@@ -2274,7 +2293,7 @@ export default function CreateTask() {
         <SectionCard>
           <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 4 }}>
             <Phone size={14} color={errors.contactPhone ? '#ef4444' : 'var(--text-3)'} strokeWidth={1.8} />
-            <Label className="text-sm font-bold" style={{ color: errors.contactPhone ? '#ef4444' : 'var(--text-1)', margin: 0 }}>{t('ct_contact')}</Label>
+            <Label className="j-pubhead" style={{ margin: 0, color: errors.contactPhone ? '#ef4444' : 'var(--text-1)' }}>{t('ct_contact')}</Label>
           </div>
           <div style={{ fontSize: 12, color: 'var(--pub-muted)', marginBottom: 8, lineHeight: 1.5, fontWeight: 400 }}>
             {t('ct_contact_help')}

@@ -1389,6 +1389,20 @@ html.j-desktop-scale .mobile-modal-center > div { max-height: calc(var(--app-h) 
 /* Labels answer the field, they do not shout it. */
 .j-pubform label { font-weight: 600 !important; }
 
+/* ── THE FORM'S HEADINGS ────────────────────────────────────────────────────
+   Each section asks one question and that question IS the heading, so it has to
+   be the heaviest text in the section: large and bold enough that the eye can
+   find the next question by scanning one column, and clearly above the labels
+   that sit inside a field. It beats the label rule above on specificity (two
+   classes over one class plus an element), which is why both sizes carry
+   `!important`. */
+.j-pubform .j-pubhead {
+  font-size: 18px !important;
+  font-weight: 800 !important;
+  line-height: 1.35 !important;
+  color: var(--text-1);
+}
+
 /* A placeholder is guidance, not disabled text: readable, still quiet. */
 .j-pubform input::placeholder,
 .j-pubform textarea::placeholder {

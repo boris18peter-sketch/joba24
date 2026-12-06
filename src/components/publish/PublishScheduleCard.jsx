@@ -12,10 +12,17 @@ import { EXPIRY_OPTIONS, URGENCY_TAGS, toLocalDatetimeInput } from '@/lib/publis
  * was four loose buttons sitting straight on the page: no surface, no frame, so
  * "מתי צריך את זה?" read as a caption rather than as a question that still
  * needs an answer. Every question in this card is now the same panel — the fill
- * the description box already uses, one hairline, one heading — so the eye sees
- * three questions of equal weight and knows the step is not finished until each
- * one is answered. The unselected answers are white tiles on that fill, which is
+ * the description box already uses, one hairline — so the eye sees three
+ * questions of equal weight and knows the step is not finished until each one
+ * is answered. The unselected answers are white tiles on that fill, which is
  * what makes the chosen one unmistakable.
+ *
+ * ── AND THE HEADING SITS OUTSIDE THE PANEL ─────────────────────────────────
+ * A heading INSIDE the fill made this step speak a different language from every
+ * other step of the form, where the question sits on the page and the answer
+ * sits in a field under it. All three questions here follow that rule now: the
+ * heading is on the page at the form's heading weight, and only the answer is
+ * inside the panel.
  */
 export default function PublishScheduleCard({
   form, set, t, fieldOn,
@@ -30,38 +37,41 @@ export default function PublishScheduleCard({
     borderRadius: 14,
     padding: '13px 13px 11px',
   };
-  const heading = { fontSize: 16, fontWeight: 700, color: 'var(--text-1)', marginBottom: 10 };
 
   return (
     <SectionCard>
       {fieldOn('expiry') && (
-        <div style={panel}>
-          <Label className="font-bold flex items-center gap-1" style={{ color: 'var(--text-1)', margin: 0, marginBottom: 10 }}>
-            <Clock size={15} /> {t('ct_expiry')}
+        <div>
+          <Label className="j-pubhead" style={{ display: 'flex', alignItems: 'center', gap: 6, margin: 0, marginBottom: 8 }}>
+            <Clock size={16} /> {t('ct_expiry')}
           </Label>
-          <SelectionSheet
-            value={form.expiry_hours === null ? 'null' : String(form.expiry_hours)}
-            options={EXPIRY_OPTIONS.map((opt) => ({ value: opt.hours === null ? 'null' : String(opt.hours), label: t(opt.i18n_key) }))}
-            onChange={(v) => set('expiry_hours', v === 'null' ? null : v === 'custom' ? 'custom' : parseFloat(v))}
-          />
-          {form.expiry_hours === 'custom' && (
-            <input
-              type="number" min="0.5" step="0.5" placeholder={t('ct_custom_hours_ph')}
-              value={form.custom_expiry_hours}
-              onChange={(e) => set('custom_expiry_hours', e.target.value)}
-              style={{ width: '100%', marginTop: 8, padding: '10px 14px', borderRadius: 12, background: 'var(--surface-2)', border: '1px solid var(--border-1)', outline: 'none', boxSizing: 'border-box' }}
+          <div style={panel}>
+            <SelectionSheet
+              value={form.expiry_hours === null ? 'null' : String(form.expiry_hours)}
+              options={EXPIRY_OPTIONS.map((opt) => ({ value: opt.hours === null ? 'null' : String(opt.hours), label: t(opt.i18n_key) }))}
+              onChange={(v) => set('expiry_hours', v === 'null' ? null : v === 'custom' ? 'custom' : parseFloat(v))}
             />
-          )}
+            {form.expiry_hours === 'custom' && (
+              <input
+                type="number" min="0.5" step="0.5" placeholder={t('ct_custom_hours_ph')}
+                value={form.custom_expiry_hours}
+                onChange={(e) => set('custom_expiry_hours', e.target.value)}
+                style={{ width: '100%', marginTop: 8, padding: '10px 14px', borderRadius: 12, background: 'var(--surface-2)', border: '1px solid var(--border-1)', outline: 'none', boxSizing: 'border-box' }}
+              />
+            )}
+          </div>
         </div>
       )}
 
       {fieldOn('urgency') && (
-        <div style={{ ...panel, marginTop: fieldOn('expiry') ? 10 : 0 }}>
+        <div style={{ marginTop: fieldOn('expiry') ? 18 : 0 }}>
+          {/* The question is this step's heading, so it sits on the page with the
+              form's other headings — the panel holds only the answers. */}
+          <div className="j-pubhead" style={{ marginBottom: 8 }}>{t('ct_when_worker')}</div>
           {/* Two columns, two rows, four short answers. The selected one is the
               brand's own blue rather than four different accent colours: four
               unrelated hues turned a simple question into a colour-coded quiz. */}
-          <div style={heading}>{t('ct_when_worker')}</div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+          <div style={{ ...panel, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
             {URGENCY_TAGS.map((tag) => {
               const isActive = form.urgency_tag === tag.value;
               return (
@@ -90,38 +100,40 @@ export default function PublishScheduleCard({
       {/* Specific date and time — hidden when the category has its own schedule
           table, which would ask the same thing twice. */}
       {fieldOn('exact_datetime') && !hasScheduleField && (
-        <div style={{ ...panel, marginTop: 10 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 10 }}>
-            <Calendar size={15} color="var(--text-2)" strokeWidth={1.8} />
-            <span style={{ fontSize: 15.5, fontWeight: 700, color: 'var(--text-1)' }}>{t('ct_exact_dt')}</span>
+        <div style={{ marginTop: 18 }}>
+          <div className="j-pubhead" style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
+            <Calendar size={16} color="var(--text-2)" strokeWidth={1.8} />
+            <span>{t('ct_exact_dt')}</span>
           </div>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <input
-              type="datetime-local"
-              value={form.scheduled_time ? toLocalDatetimeInput(form.scheduled_time) : ''}
-              onChange={(e) => {
-                const val = e.target.value;
-                set('scheduled_time', val ? new Date(val).toISOString() : '');
-              }}
-              style={{ flex: 1, height: 48, borderRadius: 12, border: '1.5px solid var(--border-1)', background: 'var(--surface-2)', padding: '0 14px', color: 'var(--text-1)', outline: 'none', boxSizing: 'border-box', fontFamily: 'inherit' }}
-            />
-            {form.scheduled_time && (
-              <button
-                type="button"
-                onClick={() => set('scheduled_time', '')}
-                style={{ width: 48, height: 48, borderRadius: 12, border: '1.5px solid var(--border-1)', background: 'var(--surface-2)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: 'var(--text-2)' }}
-                title={t('ct_reset_dt')}
-              >
-                <X size={18} />
-              </button>
-            )}
+          <div style={panel}>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <input
+                type="datetime-local"
+                value={form.scheduled_time ? toLocalDatetimeInput(form.scheduled_time) : ''}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  set('scheduled_time', val ? new Date(val).toISOString() : '');
+                }}
+                style={{ flex: 1, height: 48, borderRadius: 12, border: '1.5px solid var(--border-1)', background: 'var(--surface-2)', padding: '0 14px', color: 'var(--text-1)', outline: 'none', boxSizing: 'border-box', fontFamily: 'inherit' }}
+              />
+              {form.scheduled_time && (
+                <button
+                  type="button"
+                  onClick={() => set('scheduled_time', '')}
+                  style={{ width: 48, height: 48, borderRadius: 12, border: '1.5px solid var(--border-1)', background: 'var(--surface-2)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: 'var(--text-2)' }}
+                  title={t('ct_reset_dt')}
+                >
+                  <X size={18} />
+                </button>
+              )}
+            </div>
+            <p style={{ color: 'var(--text-3)', marginTop: 6 }}>{t('ct_exact_dt_help')}</p>
           </div>
-          <p style={{ color: 'var(--text-3)', marginTop: 6 }}>{t('ct_exact_dt_help')}</p>
         </div>
       )}
 
       {fieldOn('exact_datetime') && hasScheduleField && scheduleMinutes != null && (
-        <div style={{ ...panel, marginTop: 10 }}>
+        <div style={{ ...panel, marginTop: 18 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 8 }}>
             <Calendar size={15} color="var(--color-success)" strokeWidth={1.8} />
             <span style={{ fontSize: 15.5, fontWeight: 700, color: 'var(--color-success)' }}>{t('ct_schedule_selected')}</span>
