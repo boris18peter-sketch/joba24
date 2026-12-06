@@ -39,6 +39,19 @@ export default function useServiceSync({
   const onSwitchRef = useRef(onSwitch);
   onSwitchRef.current = onSwitch;
 
+  // ── THE NOTE IS A MOMENT, NOT A LABEL ──────────────────────────────────────
+  // "השירות עודכן ל…" answers a question the publisher had for a second: what
+  // just moved, and why. Left standing it became a permanent line above the form
+  // that read like a warning about the task. It now clears itself after a few
+  // seconds; a second switch replaces the note and restarts the clock.
+  const noteTimer = useRef(null);
+  const flashNote = useCallback((value) => {
+    if (noteTimer.current) clearTimeout(noteTimer.current);
+    setNote(value);
+    noteTimer.current = setTimeout(() => setNote(null), 4500);
+  }, []);
+  useEffect(() => () => { if (noteTimer.current) clearTimeout(noteTimer.current); }, []);
+
   const sync = useCallback(() => {
     // An EMPTY selection is the case this must not skip: a publisher who picked
     // only the main category ("חשמל") and then wrote the job out has exactly the
@@ -60,9 +73,9 @@ export default function useServiceSync({
     onSwitchRef.current?.(next);
     const say = translateRef.current;
     const label = typeof say === 'function' ? getCategoryLabel(next, say) : next;
-    setNote({ to: label });
+    flashNote({ to: label });
     return label;
-  }, [enabled, text, serviceSignature, map, currentKey]);
+  }, [enabled, text, serviceSignature, map, currentKey, flashNote]);
 
   useEffect(() => {
     if (!enabled) return undefined;
@@ -71,5 +84,12 @@ export default function useServiceSync({
     return () => clearTimeout(timer);
   }, [enabled, text, sync]);
 
-  return { sync, note, clearNote: useCallback(() => setNote(null), []) };
+  return {
+    sync,
+    note,
+    clearNote: useCallback(() => {
+      if (noteTimer.current) clearTimeout(noteTimer.current);
+      setNote(null);
+    }, []),
+  };
 }

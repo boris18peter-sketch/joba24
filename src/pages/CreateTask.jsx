@@ -7,8 +7,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { MapPin, Clock, Zap, CheckSquare, Loader2, Sparkles, Info, AlertTriangle, Save, HelpCircle, ChevronDown, ChevronUp, ChevronRight, X, CreditCard, FileText, Phone, Calendar, ShieldCheck, Eye } from 'lucide-react';
+import { MapPin, Zap, CheckSquare, Check, Loader2, Sparkles, Info, AlertTriangle, Save, HelpCircle, ChevronDown, ChevronUp, ChevronRight, X, CreditCard, FileText, Phone, ShieldCheck, Eye } from 'lucide-react';
 import SelectionSheet from '@/components/SelectionSheet';
+import PublishScheduleCard from '@/components/publish/PublishScheduleCard';
 import { clearTaskDraft } from '@/lib/taskDraft';
 import { markTaskPublished } from '@/lib/firstTaskFlow';
 import AddressAutocomplete from '@/components/AddressAutocomplete';
@@ -69,41 +70,8 @@ const STEP_KEY = 'joba24_publish_step';
 // exact point they were stopped instead of re-typing the task.
 const PENDING_PUBLISH_KEY = 'joba24_pending_publish';
 const timeOptions = ['15m', '30m', '1h', '2h', 'custom'];
-const EXPIRY_OPTIONS = [
-   { label: 'ללא תוקף', hours: null, i18n_key: 'expiry_never' },
-   { label: "30 דק'", hours: 0.5, i18n_key: 'expiry_30min' },
-   { label: 'שעה', hours: 1, i18n_key: 'expiry_1hour' },
-   { label: '2 שעות', hours: 2, i18n_key: 'expiry_2hours' },
-   { label: '4 שעות', hours: 4, i18n_key: 'expiry_4hours' },
-   { label: '6 שעות', hours: 6, i18n_key: 'expiry_6hours' },
-   { label: 'יום', hours: 24, i18n_key: 'expiry_day' },
-   { label: '2 ימים', hours: 48, i18n_key: 'expiry_2days' },
-   { label: 'שבוע', hours: 168, i18n_key: 'expiry_week' },
-   { label: 'מותאם', hours: 'custom', i18n_key: 'expiry_custom' },
-];
-
-const URGENCY_TAGS = [
-  { value: 'immediate', emoji: '🔥', label: 'צריך עובד דחוף', color: 'var(--color-danger)', bg: '#fef2f2', border: '#fca5a5', i18n_key: 'urgency_immediate' },
-  { value: 'few_hours', emoji: '⏰', label: 'עובד לשעות הקרובות', color: 'var(--color-warning)', bg: '#fffbeb', border: '#fde68a', i18n_key: 'urgency_few_hours' },
-  { value: 'evening',   emoji: '🌅', label: 'עובד לקראת הערב', color: '#7c3aed', bg: '#faf5ff', border: '#c4b5fd', i18n_key: 'urgency_evening' },
-  { value: 'flexible',  emoji: '😌', label: 'לא לחוץ בזמן', color: 'var(--color-success)', bg: '#f0fdf4', border: '#86efac', i18n_key: 'urgency_flexible' },
-];
-
-function toLocalDatetimeInput(isoStr) {
-  if (!isoStr) return '';
-  const d = new Date(isoStr);
-  if (isNaN(d.getTime())) return '';
-  const pad = n => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-function SocialProofBar() {
-  return (
-    <div style={{ textAlign: 'center', fontSize: 12, color: 'var(--text-3)', fontWeight: 500, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-      <span>איתות ישלח לכל העובדים הרלוונטיים באזור שלך - על בסיס קטגוריה, ניסיון והיסטוריית פעילות.</span>
-    </div>
-  );
-}
+// The "when" questions' options and the datetime formatting live in
+// @/lib/publishScheduleOptions — shared with the schedule card below.
 
 // Photos and one video now live in their own component: it owns the gallery AND
 // camera entry points, and keeping them here made this page carry a second
@@ -287,6 +255,13 @@ export default function CreateTask() {
   // chosen, its services are the only candidates the description can pick from,
   // and one of them stands in until the description says otherwise.
   const [rootKey, setRootKey] = useState('');
+  // ── THE PUBLISHER'S OWN CHOICE OUTRANKS THE DETECTION ─────────────────────
+  // The description names a category on its own, but that is a GUESS, and the
+  // publisher is the one who knows the job. The moment they pick a category by
+  // hand, that choice is final for this form: nothing switches it again, so a
+  // wrong guess can always be corrected instead of snapping back a second
+  // later. The line under the description offers the way back to detection.
+  const [manualCategory, setManualCategory] = useState(false);
   const rootServices = useMemo(() => {
     const group = (rootGroups || []).find((r) => r.key === rootKey);
     return (group?.services || []).map((s) => s.value);
@@ -557,6 +532,7 @@ export default function CreateTask() {
   // A new category starts a new task: the old answers and the auto-written
   // sentence go, and the description follows the new choice from here.
   const handleCategoryPick = (val) => {
+    setManualCategory(true);
     set('category', val);
     setCategoryDetails({});
     setExtraFieldsText('');
@@ -690,7 +666,7 @@ export default function CreateTask() {
   // never traded away, and the description itself is never edited. In edit mode
   // the stored task owns its own category, so this is create-only.
   const serviceSync = useServiceSync({
-    enabled: !isEditMode && !isRepost && !categoriesLoading && !autoDescription.isAuto,
+    enabled: !isEditMode && !isRepost && !categoriesLoading && !autoDescription.isAuto && !manualCategory,
     text: `${form.description || ''} ${form.title || ''}`,
     serviceSignature: serviceKeySignature,
     map: globalMap,
@@ -1750,7 +1726,7 @@ export default function CreateTask() {
         {/* The service moved onto the description by itself — say so, plainly,
             so a changed choice is never a surprise. */}
         {serviceSync.note && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'var(--brand-primary-light)', border: '1px solid var(--border-2)', borderRadius: 14, padding: '10px 12px', fontSize: 12.5, fontWeight: 700, color: 'var(--brand-primary)', lineHeight: 1.5 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'var(--brand-primary-light)', border: '1px solid var(--border-2)', borderRadius: 14, padding: '10px 12px', fontSize: 13.5, fontWeight: 700, color: 'var(--brand-primary)', lineHeight: 1.5 }}>
             <span>✓</span>
             <span>{`השירות עודכן ל"${serviceSync.note.to}" לפי מה שכתבת`}</span>
           </div>
@@ -1827,7 +1803,7 @@ export default function CreateTask() {
             // text, so a detailed description is never typed inside a small box —
             // and an empty one does not take a third of the screen.
             onInput={e => { const el = e.currentTarget; el.style.height = 'auto'; el.style.height = `${Math.min(Math.max(el.scrollHeight, 62), 320)}px`; }}
-            style={{ background: 'transparent', border: 'none', borderRadius: 0, boxShadow: 'none', padding: 0, resize: 'none', minHeight: 62, lineHeight: 1.55, fontSize: 15, fontWeight: 400 }} rows={2}
+            style={{ background: 'transparent', border: 'none', borderRadius: 0, boxShadow: 'none', padding: 0, resize: 'none', minHeight: 64, lineHeight: 1.6, fontSize: 16, fontWeight: 400 }} rows={2}
           />
           {/* Attach, dictate and categorise — one line under the text. */}
           <MediaUploader
@@ -1845,10 +1821,28 @@ export default function CreateTask() {
             )}
           />
           </div>
+          {/* ── THE CATEGORY IS THE PUBLISHER'S TO DECIDE ────────────────────
+              Once a category was chosen by hand the detection stands down, and
+              this line says so — with the one way back, for a publisher who
+              changes their mind or rewrites the job. */}
+          {manualCategory && (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 8, fontSize: 13, fontWeight: 600, color: 'var(--text-2)' }}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                <Check size={13} color="var(--brand-primary)" /> הקטגוריה נבחרה ידנית
+              </span>
+              <button
+                type="button"
+                onClick={() => { setManualCategory(false); serviceSync.sync(); }}
+                style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 13, fontWeight: 700, color: 'var(--brand-primary)', minHeight: 'unset', minWidth: 'unset' }}
+              >
+                זהה לפי התיאור
+              </button>
+            </div>
+          )}
           {/* A gentle nudge, not a requirement: the AI reads the description and
               the photos, so saying so once is what makes a publisher write more. */}
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 5, marginTop: 6, fontSize: 12, fontWeight: 400, lineHeight: 1.45, color: 'var(--pub-muted)' }}>
-            <Sparkles size={12} color="var(--brand-primary)" style={{ flexShrink: 0, marginTop: 2 }} />
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 5, marginTop: 6, fontSize: 13, fontWeight: 400, lineHeight: 1.5, color: 'var(--pub-muted)' }}>
+            <Sparkles size={13} color="var(--brand-primary)" style={{ flexShrink: 0, marginTop: 2 }} />
             {t('ct_desc_ai_hint')}
           </div>
           {checkingModeration === 'description' && <p style={{ fontSize: 11, color: 'var(--brand-primary)', marginTop: 4 }}>{t('ct_checking')}</p>}
@@ -1892,113 +1886,20 @@ export default function CreateTask() {
 
         {/* Expiry + Urgency — each part can be switched off on its own from the
             dashboard, and the whole card disappears when all three are off. */}
-        {void (sections.schedule = (<>
-        {(fieldOn('expiry') || fieldOn('urgency') || fieldOn('exact_datetime')) && (
-        <SectionCard>
-          {fieldOn('expiry') && (<>
-          <Label className="text-sm font-bold mb-2 flex items-center gap-1" style={{ color: 'var(--text-1)' }}>
-            <Clock size={14} /> {t('ct_expiry')}
-          </Label>
-          <div style={{ marginBottom: 4 }}>
-            <SelectionSheet
-              value={form.expiry_hours === null ? 'null' : String(form.expiry_hours)}
-              options={EXPIRY_OPTIONS.map(opt => ({ value: opt.hours === null ? 'null' : String(opt.hours), label: t(opt.i18n_key) }))}
-              onChange={v => set('expiry_hours', v === 'null' ? null : v === 'custom' ? 'custom' : parseFloat(v))}
+        {void (sections.schedule = (
+          (fieldOn('expiry') || fieldOn('urgency') || fieldOn('exact_datetime')) ? (
+            <PublishScheduleCard
+              form={form}
+              set={set}
+              t={t}
+              fieldOn={fieldOn}
+              hasScheduleField={hasScheduleField}
+              scheduleMinutes={scheduleMinutes}
+              scheduleSlots={scheduleSlots}
+              formatDuration={formatDuration}
             />
-          </div>
-          {form.expiry_hours === 'custom' && (
-            <input type="number" min="0.5" step="0.5" placeholder={t('ct_custom_hours_ph')}
-              value={form.custom_expiry_hours} onChange={e => set('custom_expiry_hours', e.target.value)}
-              style={{ width: '100%', marginTop: 8, padding: '10px 14px', borderRadius: 12, background: 'var(--input-bg)', border: '1px solid var(--border-1)', fontSize: 16, outline: 'none', boxSizing: 'border-box' }}
-            />
-          )}
-          </>)}
-
-          {/* Urgency tag */}
-          {(fieldOn('urgency') || fieldOn('exact_datetime')) && (
-          <div style={{ marginTop: fieldOn('expiry') ? 18 : 0, paddingTop: fieldOn('expiry') ? 16 : 0, borderTop: fieldOn('expiry') ? '1px solid var(--border-1)' : 'none' }}>
-          {fieldOn('urgency') && (<>
-          {/* Two columns, two rows, four short answers. The selected one is the
-              brand's own blue rather than four different accent colours: four
-              unrelated hues turned a simple question into a colour-coded quiz. */}
-          <div style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--text-1)', marginBottom: 8 }}>
-            {t('ct_when_worker')}
-          </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-              {URGENCY_TAGS.map(tag => {
-                const isActive = form.urgency_tag === tag.value;
-                return (
-                  <button key={tag.value}
-                    onClick={() => set('urgency_tag', isActive ? '' : tag.value)}
-                    style={{
-                      minHeight: 44, padding: '0 10px', borderRadius: 12, fontSize: 13.5, fontWeight: isActive ? 600 : 500,
-                      cursor: 'pointer', textAlign: 'center',
-                      background: isActive ? 'var(--brand-primary-light)' : 'var(--pub-bg)',
-                      color: isActive ? 'var(--brand-primary)' : 'var(--text-2)',
-                      border: `1.5px solid ${isActive ? 'var(--brand-primary)' : 'var(--pub-border)'}`,
-                      transition: 'all 0.15s',
-                    }}
-                  >
-                    {t(tag.i18n_key)}
-                  </button>
-                );
-              })}
-            </div>
-          </>)}
-
-            {/* Specific date/time picker — hidden when category has a schedule table (avoids duplication) */}
-            {fieldOn('exact_datetime') && !hasScheduleField && (
-            <div style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--border-1)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 8 }}>
-                <Calendar size={14} color="var(--text-3)" strokeWidth={1.8} />
-                <span style={{ fontSize: 13, fontWeight: 700, color: '#334155' }}>{t('ct_exact_dt')}</span>
-              </div>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <input
-                  type="datetime-local"
-                  value={form.scheduled_time ? toLocalDatetimeInput(form.scheduled_time) : ''}
-                  onChange={e => {
-                    const val = e.target.value;
-                    if (val) {
-                      set('scheduled_time', new Date(val).toISOString());
-                    } else {
-                      set('scheduled_time', '');
-                    }
-                  }}
-                  style={{ flex: 1, height: 48, borderRadius: 12, border: '1.5px solid var(--border-1)', background: 'var(--input-bg)', padding: '0 14px', fontSize: 16, color: 'var(--text-1)', outline: 'none', boxSizing: 'border-box', fontFamily: 'inherit' }}
-                />
-                {form.scheduled_time && (
-                  <button
-                    type="button"
-                    onClick={() => set('scheduled_time', '')}
-                    style={{ width: 48, height: 48, borderRadius: 12, border: '1.5px solid var(--border-1)', background: 'var(--surface-3)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: 'var(--text-2)' }}
-                    title={t('ct_reset_dt')}
-                  >
-                    <X size={18} />
-                  </button>
-                )}
-              </div>
-              <p style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 4, lineHeight: 1.4 }}>{t('ct_exact_dt_help')}</p>
-            </div>
-            )}
-            {fieldOn('exact_datetime') && hasScheduleField && scheduleMinutes != null && (
-            <div style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--border-1)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 8 }}>
-                <Calendar size={14} color="var(--color-success)" strokeWidth={1.8} />
-                <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--color-success)' }}>{t('ct_schedule_selected')}</span>
-              </div>
-              <div style={{ background: 'linear-gradient(135deg,#f0fdf4,#dcfce7)', border: '1px solid #bbf7d0', borderRadius: 10, padding: '8px 12px', fontSize: 12, color: '#166534', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
-                <Clock size={13} color="var(--color-success)" />
-                {t('ct_total_time')} {formatDuration(scheduleMinutes)}{scheduleSlots.length > 1 ? ` · ${scheduleSlots.length} ${t('ct_slots')}` : ''}
-              </div>
-            </div>
-            )}
-          </div>
-          )}
-        </SectionCard>
-        )}
-
-        </>))}
+          ) : null
+        ))}
 
         {/* Story — only when creating new task */}
         {void (sections.story = (
@@ -2119,7 +2020,7 @@ export default function CreateTask() {
               type="button"
               onClick={() => set('verification_required', false)}
               style={{
-                flex: 1, padding: '10px 12px', borderRadius: 12, fontSize: 13, fontWeight: 700,
+                flex: 1, padding: '11px 12px', borderRadius: 12, fontSize: 14, fontWeight: 700,
                 cursor: 'pointer', textAlign: 'center', transition: 'all 0.15s',
                 background: !form.verification_required ? '#f0fdf4' : 'var(--surface-3)',
                 color: !form.verification_required ? 'var(--color-success)' : 'var(--text-2)',
@@ -2132,7 +2033,7 @@ export default function CreateTask() {
               type="button"
               onClick={() => set('verification_required', true)}
               style={{
-                flex: 1, padding: '10px 12px', borderRadius: 12, fontSize: 13, fontWeight: 700,
+                flex: 1, padding: '11px 12px', borderRadius: 12, fontSize: 14, fontWeight: 700,
                 cursor: 'pointer', textAlign: 'center', transition: 'all 0.15s',
                 background: form.verification_required ? '#f0fdf4' : 'var(--surface-3)',
                 color: form.verification_required ? 'var(--color-success)' : 'var(--text-2)',
@@ -2144,7 +2045,7 @@ export default function CreateTask() {
             </button>
           </div>
           {form.verification_required && (
-            <div style={{ marginTop: 8, padding: '8px 12px', background: '#f0fdf4', borderRadius: 10, border: '1px solid #bbf7d0', fontSize: 11, color: '#166534', fontWeight: 600, lineHeight: 1.5 }}>
+            <div style={{ marginTop: 8, padding: '9px 12px', background: '#f0fdf4', borderRadius: 10, border: '1px solid #bbf7d0', fontSize: 12.5, color: '#166534', fontWeight: 600, lineHeight: 1.5 }}>
               {t('ct_verify_note')}
             </div>
           )}
@@ -2195,13 +2096,13 @@ export default function CreateTask() {
                       <span style={{ fontSize: 11, color: '#166534', fontWeight: 600 }}>{scheduleMinutes < 60 ? formatDuration(scheduleMinutes) : `₪${form.hourly_rate} לשעה · ${formatDuration(scheduleMinutes)}`}</span>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 8, borderTop: '1px solid #bbf7d0' }}>
-                      <span style={{ fontSize: 13, color: '#166534', fontWeight: 700 }}>{t('ct_total')}</span>
+                      <span style={{ fontSize: 14.5, color: '#166534', fontWeight: 800 }}>{t('ct_total')}</span>
                       <span style={{ fontSize: 22, fontWeight: 900, color: '#059669' }}>₪{Math.round((Number(form.hourly_rate) || 0) * (parseFloat(form.hours) || 0))}</span>
                     </div>
                   </div>
                 ) : (
                   <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 12, padding: '10px 14px', marginBottom: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: 13, color: '#166534', fontWeight: 700 }}>{t('ct_total')}</span>
+                    <span style={{ fontSize: 14.5, color: '#166534', fontWeight: 800 }}>{t('ct_total')}</span>
                     <span style={{ fontSize: 22, fontWeight: 900, color: '#059669' }}>₪{Math.round((Number(form.hourly_rate) || 0) * (parseFloat(form.hours) || 0))}</span>
                   </div>
                 )
@@ -2311,8 +2212,8 @@ export default function CreateTask() {
               {form.auto_bump_enabled && <span style={{ color: 'var(--brand-btn-primary-text, white)', fontSize: 11 }}>✓</span>}
             </div>
             <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)' }}>{t('ct_bump_title')}</div>
-              <div style={{ fontSize: 11.5, color: 'var(--pub-muted)', marginTop: 2, lineHeight: 1.4, fontWeight: 400 }}>{t('ct_bump_desc')}</div>
+              <div style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--text-1)' }}>{t('ct_bump_title')}</div>
+              <div style={{ fontSize: 12.5, color: 'var(--pub-muted)', marginTop: 2, lineHeight: 1.45, fontWeight: 400 }}>{t('ct_bump_desc')}</div>
             </div>
           </button>
           {form.auto_bump_enabled && (
@@ -2347,14 +2248,14 @@ export default function CreateTask() {
             <CreditCard size={14} color="var(--text-3)" strokeWidth={1.8} />
             <Label className="text-sm font-bold" style={{ color: 'var(--text-1)', margin: 0 }}>{t('ct_how_pay')}</Label>
           </div>
-          <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 10, padding: '8px 12px', fontSize: 12, color: '#166534', fontWeight: 600, lineHeight: 1.5 }}>
+          <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 10, padding: '9px 12px', fontSize: 13, color: '#166534', fontWeight: 600, lineHeight: 1.5 }}>
             {t('ct_pay_note')}
           </div>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 7 }}>
           {PAYMENT_METHODS.map(pm => (
             <button key={pm.value} onClick={() => { set('payment_method', form.payment_method === pm.value ? '' : pm.value); setErrors(p => ({...p, payment_method: false})); }}
-              style={{ width: '100%', padding: '10px 4px', borderRadius: 12, fontSize: 13, fontWeight: form.payment_method === pm.value ? 600 : 500, cursor: 'pointer', textAlign: 'center', transition: 'all 0.15s', ...(form.payment_method === pm.value ? activeBtn : { ...inactiveBtn, outline: errors.payment_method ? '1.5px solid #ef4444' : 'none' }) }}
+              style={{ width: '100%', padding: '11px 4px', borderRadius: 12, fontSize: 14, fontWeight: form.payment_method === pm.value ? 600 : 500, cursor: 'pointer', textAlign: 'center', transition: 'all 0.15s', ...(form.payment_method === pm.value ? activeBtn : { ...inactiveBtn, outline: errors.payment_method ? '1.5px solid #ef4444' : 'none' }) }}
             >{t(pm.i18n_key)}</button>
           ))}
         </div>

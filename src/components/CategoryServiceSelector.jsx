@@ -56,7 +56,7 @@ export default function CategoryServiceSelector({ value, onChange, allowHistoric
   // compact control, not a full-width field with the form's padding.
   const selectClass = compact ? 'j-input' : 'j-input p-3';
   const selectStyle = compact
-    ? { height: 34, fontSize: 12.5, fontWeight: 700, padding: '0 6px', borderRadius: 10, flex: '1 1 auto', minWidth: 0, background: 'var(--surface-2)', borderColor: 'var(--pub-border)', color: 'var(--text-1)' }
+    ? { height: 38, fontSize: 14, fontWeight: 700, padding: '0 8px', borderRadius: 10, flex: '1 1 auto', minWidth: 0, background: 'var(--surface-2)', borderColor: 'var(--pub-border)', color: 'var(--text-1)' }
     : undefined;
 
   // The actionable service a chosen CATEGORY is filed under: the one the text

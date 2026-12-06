@@ -41,7 +41,7 @@ export default function PublishStoryCard({ isStory, onToggle, onNeedCredits, cre
         <Zap size={18} color="#a855f7" />
         <div>
           <div style={{ fontSize: 13, fontWeight: 700, color: isStory ? '#7e22ce' : 'var(--text-1)' }}>{t('ct_story_3x')}</div>
-          <div style={{ fontSize: 11, color: '#888', marginTop: 1 }}>{t('ct_story_help')}</div>
+          <div style={{ fontSize: 12.5, color: 'var(--text-3)', marginTop: 1, lineHeight: 1.45 }}>{t('ct_story_help')}</div>
         </div>
       </div>
     </div>

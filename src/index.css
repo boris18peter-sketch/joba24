@@ -1402,6 +1402,31 @@ html.j-desktop-scale .mobile-modal-center > div { max-height: calc(var(--app-h) 
 .j-pubform select { box-shadow: none !important; }
 
 /* ════════════════════════════════════════════════════════════════════
+   THE FORM'S TYPE SCALE — one size per role, so the form reads as one
+   ════════════════════════════════════════════════════════════════════
+   The form's text had drifted across nine sizes between 10px and 14.5px: a
+   question asked at 14, its helper line at 11, the next question at 14.5, an
+   error at 11. Read at that size the form costs effort, and a column of mixed
+   sizes has no rhythm for the eye to follow.
+
+   Three roles, one size each, applied by ROLE instead of element by element, so
+   a field added tomorrow lands on the same scale as the ones there today:
+     · the question a field asks → 15.5px, semibold
+     · the text inside a control → 16px (the platform's own input size)
+     · the line under a field    → 13px (helper, hint, error)
+
+   `!important` is what makes this reach the fields at all: their sizes are
+   written inline, and an inline declaration outranks any rule without it. */
+.j-pubform label {
+  font-size: 15.5px !important;
+  line-height: 1.4 !important;
+}
+.j-pubform p {
+  font-size: 13px !important;
+  line-height: 1.55 !important;
+}
+
+/* ════════════════════════════════════════════════════════════════════
    REDUCED MOTION — honour the device's own preference
    ════════════════════════════════════════════════════════════════════
    iOS and Android both let a user ask the whole system to calm down: the

@@ -1314,7 +1314,16 @@ export const getCategoryExtraFields = (category) => getCategoryConfig(category).
  * service with no entry here still owns no keywords, exactly as before.
  */
 const SERVICE_KEYWORDS = {
-  furniture_assembly: ['הרכבת רהיטים', 'הרכבת רהיט', 'להרכיב', 'הרכבה', 'שולחן', 'כיסא', 'כיסאות', 'ארון', 'רהיט', 'רהיטים', 'איקאה', 'IKEA'],
+  // ── INSTALLING IS NOT CARPENTRY ───────────────────────────────────────────
+  // "צריך להתקין שידה וארון בגדים" was filed as נגרות, because the only words
+  // that named that job were the furniture NOUNS carpentry already owned
+  // ('ארון'), and a tie is broken toward the shallower category. The VERB is
+  // what says which job this is: nobody installs a wardrobe in a carpenter's
+  // workshop, and a carpenter is not who you call to hang a shelf. The
+  // installation and assembly words therefore belong to התקנות והרכבות, and
+  // they outweigh a bare noun, so the text decides the trade on its own.
+  assemblies: ['התקנות והרכבות', 'התקנות', 'הרכבות', 'התקנה', 'להתקין', 'מתקין', 'הרכבה', 'להרכיב', 'מרכיב', 'פירוק והרכבה', 'שידה', 'שידות', 'ארון', 'ארונות', 'רהיט', 'רהיטים', 'מדף', 'מדפים'],
+  furniture_assembly: ['הרכבת רהיטים', 'הרכבת רהיט', 'להרכיב', 'הרכבה', 'להתקין', 'התקנה', 'מתקין', 'שולחן', 'כיסא', 'כיסאות', 'שידה', 'שידות', 'ארון', 'ארונות', 'ארון בגדים', 'רהיט', 'רהיטים', 'איקאה', 'IKEA'],
   bed_assembly: ['הרכבת מיטה', 'הרכבת מיטות', 'מיטה', 'מיטות'],
   picture_hanging: ['תליית תמונה', 'תליית תמונות', 'תמונה', 'תמונות', 'מסגרת'],
   shelf_install: ['התקנת מדף', 'התקנת מדפים', 'מדף', 'מדפים'],
