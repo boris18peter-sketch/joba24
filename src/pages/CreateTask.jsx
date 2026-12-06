@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { MapPin, Clock, Zap, CheckSquare, Loader2, Sparkles, Info, AlertTriangle, Save, HelpCircle, Mic, MicOff, ChevronDown, ChevronUp, ChevronRight, X, CreditCard, FileText, Phone, Calendar, ShieldCheck, Eye } from 'lucide-react';
+import { MapPin, Clock, Zap, CheckSquare, Loader2, Sparkles, Info, AlertTriangle, Save, HelpCircle, ChevronDown, ChevronUp, ChevronRight, X, CreditCard, FileText, Phone, Calendar, ShieldCheck, Eye } from 'lucide-react';
 import SelectionSheet from '@/components/SelectionSheet';
 import { clearTaskDraft } from '@/lib/taskDraft';
 import { markTaskPublished } from '@/lib/firstTaskFlow';
@@ -33,7 +33,7 @@ import SelectedCategoryForm from '@/components/SelectedCategoryForm';
 import { useBrandCategories } from '@/lib/brand/brandCategories';
 import { useBrand } from '@/lib/brand/BrandProvider';
 import { globalFormError, rootOf } from '@/lib/brand/categoryTree';
-import CategoryServiceSelector from '@/components/CategoryServiceSelector';
+import PublishDescriptionTools from '@/components/publish/PublishDescriptionTools';
 import LiveSearchOverlay from '@/components/LiveSearchOverlay';
 import { WorkerPoolBanner, CategoryWorkerHint } from '@/components/WorkerPoolScanner';
 import { trackEvent } from '@/lib/analytics';
@@ -47,7 +47,6 @@ import SectionCard from '@/components/publish/SectionCard';
 import PublishRequirementsCard from '@/components/publish/PublishRequirementsCard';
 import PublishStoryCard from '@/components/publish/PublishStoryCard';
 import PublishStepIntro from '@/components/publish/PublishStepIntro';
-import PublishCategoryRow from '@/components/publish/PublishCategoryRow';
 import PublishHelpVideo from '@/components/publish/PublishHelpVideo';
 import { showPermissionPopup } from '@/lib/permissionPopup';
 import PublishMediaUploader from '@/components/publish/PublishMediaUploader';
@@ -343,6 +342,24 @@ export default function CreateTask() {
     return DEFAULT_FORM;
   });
 
+  // ── THE SERVICE BEHIND A CHOSEN CATEGORY ────────────────────────────────────
+  // The publisher chooses a CATEGORY (אינסטלציה, חשמל). A task is still filed
+  // under an actionable service, so the service is the one the text names; when
+  // the text names none, the category's own generic service stands in. That is
+  // what keeps one question on the screen without losing the taxonomy.
+  const serviceForRoot = (key) => {
+    const group = (rootGroups || []).find((r) => r.key === key);
+    const services = (group?.services || []).map((s) => s.value);
+    if (!services.length) return key;
+    if (services.length === 1) return services[0];
+    const text = `${form.title || ''} ${form.description || ''}`.trim();
+    const best = bestServiceForText({
+      text, services, map: globalMap, currentKey: form.category,
+      keywordsFor: (k) => getCategoryKeywords(k) || [],
+    });
+    return best || services.find((s) => /_other$/.test(s)) || services[0];
+  };
+
   // ── The ROOT keys the picker can represent ────────────────────────────────
   // A campaign link may point at a ROOT — ?category=assemblies names the
   // Installations & Assembly niche, not one of the services under it. The value
@@ -534,6 +551,17 @@ export default function CreateTask() {
     onApply: (value) => setForm(p => (p.description === value ? p : { ...p, description: value })),
   });
 
+  // A new category starts a new task: the old answers and the auto-written
+  // sentence go, and the description follows the new choice from here.
+  const handleCategoryPick = (val) => {
+    set('category', val);
+    setCategoryDetails({});
+    setExtraFieldsText('');
+    set('category_details', {});
+    setModerationErrors(p => ({ ...p, categoryMismatch: null }));
+    autoDescription.resetForCategory();
+  };
+
   // ── Schedule ↔ price synchronization ──
   const hasScheduleField = getCategoryExtraFields(form.category).some(f => f.type === 'schedule');
   const scheduleSlots = categoryDetails?.schedule;
@@ -714,7 +742,6 @@ export default function CreateTask() {
     payment_method: useRef(null),
     contactPhone: useRef(null),
     categoryForm: useRef(null),
-    categoryPicker: useRef(null),
     publishBtn: useRef(null),
   };
 
@@ -985,7 +1012,7 @@ export default function CreateTask() {
       // The service lives in the description card now, so "go to the category"
       // means "go to the step that holds it".
       if (isSliderForm) setStepIdx(Math.max(0, wizardSectionKeys.indexOf('description')));
-      else fieldRefs.categoryPicker.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      else fieldRefs.description.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       toast.info('השירות עודכן לפי מה שכתבת — בדקו ואשרו, ואז נסו לפרסם שוב');
       return;
     }
@@ -998,7 +1025,7 @@ export default function CreateTask() {
       // The service lives in the description card now, so "go to the category"
       // means "go to the step that holds it".
       if (isSliderForm) setStepIdx(Math.max(0, wizardSectionKeys.indexOf('description')));
-      else fieldRefs.categoryPicker.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      else fieldRefs.description.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       toast.error('יש לבחור שירות זמין במותג');
       return;
     }
@@ -1269,7 +1296,7 @@ export default function CreateTask() {
       // The service lives in the description card now, so "go to the category"
       // means "go to the step that holds it".
       if (isSliderForm) setStepIdx(Math.max(0, wizardSectionKeys.indexOf('description')));
-      else fieldRefs.categoryPicker.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      else fieldRefs.description.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       toast.error(reason);
       return;
     }
@@ -1761,20 +1788,10 @@ export default function CreateTask() {
         {fieldOn('description') && (
         <div ref={fieldRefs.description} style={errors.description ? { borderRadius: 18, outline: '2px solid #ef4444', outlineOffset: 4 } : undefined}>
         <SectionCard>
-          {/* The question the publisher is answering, at the weight of a heading,
-              with dictation offered as a quiet blue action beside it instead of a
-              filled pill that competed with the field itself. */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
+          {/* The question the publisher is answering, at the weight of a heading.
+              Everything else this box offers lives on its own bottom row. */}
+          <div style={{ marginBottom: 8 }}>
             <Label style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--text-1)', margin: 0 }}>{t('ct_describe_task')}</Label>
-            <button
-              type="button"
-              onClick={recording ? stopRecording : startRecording}
-              disabled={transcribing}
-              style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '2px 0', background: 'none', border: 'none', cursor: 'pointer', fontSize: 12.5, fontWeight: 700, color: recording ? 'var(--color-danger)' : 'var(--brand-primary)', minHeight: 'unset', minWidth: 'unset' }}
-            >
-              {transcribing ? <Loader2 size={13} className="animate-spin" /> : recording ? <MicOff size={13} /> : <Mic size={13} />}
-              {transcribing ? t('processing') : recording ? t('stop_recording') : t('record_description')}
-            </button>
           </div>
           {recording && (
             <div style={{ background: '#fee2e2', borderRadius: 10, padding: '8px 12px', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--color-danger)', fontWeight: 700 }}>
@@ -1813,9 +1830,22 @@ export default function CreateTask() {
             onInput={e => { const el = e.currentTarget; el.style.height = 'auto'; el.style.height = `${Math.min(Math.max(el.scrollHeight, 82), 320)}px`; }}
             style={{ background: 'transparent', border: 'none', borderRadius: 0, boxShadow: 'none', padding: 0, resize: 'none', minHeight: 82, lineHeight: 1.55, fontSize: 15, fontWeight: 400 }} rows={3}
           />
-          {fieldOn('media') && (
-            <MediaUploader images={form.images} videoUrl={form.video_url} onImagesChange={imgs => set('images', imgs)} onVideoChange={url => set('video_url', url)} t={t} />
-          )}
+          {/* Attach, dictate and categorise: the three things a publisher does
+              while describing the job, on the one line under the text. */}
+          <MediaUploader
+            images={form.images} videoUrl={form.video_url}
+            onImagesChange={imgs => set('images', imgs)} onVideoChange={url => set('video_url', url)}
+            showUpload={fieldOn('media')}
+            actions={(
+              <PublishDescriptionTools
+                recording={recording} transcribing={transcribing}
+                onToggleRecording={recording ? stopRecording : startRecording}
+                category={form.category} allowHistorical={isEditMode}
+                onRootChange={setRootKey} resolveRoot={serviceForRoot}
+                onCategoryChange={handleCategoryPick}
+              />
+            )}
+          />
           </div>
           {/* A gentle nudge, not a requirement: the AI reads the description and
               the photos, so saying so once is what makes a publisher write more. */}
@@ -1826,30 +1856,6 @@ export default function CreateTask() {
           {checkingModeration === 'description' && <p style={{ fontSize: 11, color: 'var(--brand-primary)', marginTop: 4 }}>{t('ct_checking')}</p>}
           {errors.description && <p style={{ fontSize: 11, color: '#ef4444', marginTop: 4 }}>{t('ct_required')}</p>}
           {moderationErrors.description && <p style={{ fontSize: 11, color: '#ef4444', marginTop: 4 }}>🛡️ {moderationErrors.description}</p>}
-
-          {/* ── THE SERVICE, INSIDE THE DESCRIPTION ────────────────────────
-              The choice was a screen of its own BEFORE the text was written.
-              It is made from the text now, shown here, and tappable to
-              override — one step less, and no taxonomy question in front of a
-              publisher who has not described the job yet. */}
-          <div ref={fieldRefs.categoryPicker}>
-            <PublishCategoryRow
-              value={form.category}
-              allowHistorical={isEditMode}
-              onRootChange={setRootKey}
-              onChange={val => {
-                set('category', val);
-                setCategoryDetails({});
-                setExtraFieldsText('');
-                set('category_details', {});
-                setModerationErrors(p => ({ ...p, categoryMismatch: null }));
-                // A new category is a new task: the description drops the
-                // sentence written for the old one and follows the new choices
-                // from here on, with no button press.
-                autoDescription.resetForCategory();
-              }}
-            />
-          </div>
 
           {/* The description writes itself from the choices above, so the field
               says so while that is true — and offers the one deliberate way back

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { Loader2, X, Camera, ImagePlus, Video } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Loader2, X, Camera, ImagePlus, Video, Upload } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import MediaLightbox from '@/components/MediaLightbox';
 import VideoThumb from '@/components/VideoThumb';
@@ -10,27 +11,34 @@ import { permissionState, showPermissionPopup } from '@/lib/permissionPopup';
  * PublishMediaUploader — photos and one video, as a toolbar INSIDE the
  * description box.
  *
- * ── WHY IT IS A TOOLBAR NOW ─────────────────────────────────────────────────
- * It used to be two large dashed tiles under the text, on a block of its own
- * with a "מדיה" heading and a divider. That cost a full screen-height of
- * scrolling to say one thing — "a photo is part of describing the job" — and it
- * read as a separate step bolted onto the description. It is now the row of
- * controls attached to the text box itself: two small pills and the thumbnails
- * they produce, in the same frame as the words. Nothing about the upload,
- * limits or the camera changed.
+ * ── ONE ICON, THREE WAYS IN ─────────────────────────────────────────────────
+ * There were three pills on this row (צילום / וידאו / העלאה) and they all
+ * answered the same question — "how do I attach something?" — so the row read as
+ * three competing buttons and ate the width the category needed. There is now
+ * ONE upload icon, and the three ways in are the choices behind it: a photo from
+ * the camera, a recorded video, or a file from the device. Nothing about the
+ * upload, the limits or the camera changed.
  *
- * ── WHY THERE ARE STILL TWO BUTTONS ─────────────────────────────────────────
+ * ── WHY THE CAMERA IS NOT A PLAIN FILE INPUT ────────────────────────────────
  * A single <input accept="image/*,video/*"> with no `capture` attribute only
  * ever opens the GALLERY on Android — "I can only choose an existing photo, I
  * cannot take one". Capacitor launches the camera intent when, and only when,
  * the input carries `capture`. So the camera is its own input with
  * `capture="environment"` (the rear camera, the one that photographs a job) and
  * the gallery keeps the plain input.
+ *
+ * `actions` and `trailing` let the description box put its own controls on the
+ * same row (the dictation button, the category picker) instead of stacking a
+ * second row of small buttons under this one.
  */
 const MAX_IMAGES = 4;
 
-export default function PublishMediaUploader({ images = [], videoUrl = '', onImagesChange, onVideoChange }) {
+export default function PublishMediaUploader({
+  images = [], videoUrl = '', onImagesChange, onVideoChange,
+  showUpload = true, actions = null, trailing = null,
+}) {
   const [uploading, setUploading] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   // Which attached item the viewer is showing (null = closed).
   const [viewerIndex, setViewerIndex] = useState(null);
   const galleryRef = useRef(null);
@@ -38,18 +46,13 @@ export default function PublishMediaUploader({ images = [], videoUrl = '', onIma
   const videoRef = useRef(null);
 
   // ── WHY THE UPLOAD IS PARALLEL AND COMPRESSED ───────────────────────────────
-  // It used to re-encode nothing and send ONE file at a time, waiting for each
-  // to finish before starting the next. A phone photo is 3–12 MB, so two photos
-  // meant two full uploads back to back — the "upload takes forever" wait was
-  // almost entirely bytes in the request body.
-  //
-  // Two changes, no change in what ends up attached:
-  //   · photos are downscaled to 1600px in the browser first (the same helper
-  //     the chat already uses), which typically cuts the body by 80–95% and is
-  //     visually identical everywhere a task photo is shown;
-  //   · the files are prepared and uploaded in PARALLEL, so two photos cost the
-  //     time of the larger one instead of the sum of both.
-  // A failure still resets the spinner — it is shown in the toolbar, never lost.
+  // A phone photo is 3–12 MB, so two photos used to mean two full uploads back to
+  // back — the "upload takes forever" wait was almost entirely bytes in the
+  // request body. Photos are downscaled to 1600px in the browser first (the same
+  // helper the chat already uses), which typically cuts the body by 80–95% and is
+  // visually identical everywhere a task photo is shown, and the files are
+  // prepared and uploaded in PARALLEL, so two photos cost the time of the larger
+  // one instead of the sum of both. What ends up attached is unchanged.
   const handleFiles = async (files) => {
     if (!files?.length) return;
     setUploading(true);
@@ -104,18 +107,14 @@ export default function PublishMediaUploader({ images = [], videoUrl = '', onIma
     ...(videoUrl ? [{ url: videoUrl, type: 'video' }] : []),
   ];
 
-  // ── ACTIONS, NOT BUTTONS ────────────────────────────────────────────────────
-  // Three pills with their own fill and border turned the bottom of the text box
-  // into a row of small buttons competing with the text above them. They are
-  // plain blue icon + label now — the same colour the rest of the form uses for
-  // an action — with a comfortable 40px tap area and no frame at all.
-  const pill = {
-    display: 'inline-flex', alignItems: 'center', gap: 5,
-    height: 40, padding: '0 4px',
-    background: 'none',
-    border: 'none',
+  // ── THE ONE ACTION ─────────────────────────────────────────────────────────
+  // A quiet square in the form's own action colour: big enough to hit, small
+  // enough that it does not read as the point of the field.
+  const iconBtn = {
+    display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+    width: 36, height: 36, borderRadius: 10, flexShrink: 0,
+    background: 'var(--surface-3)', border: 'none', cursor: 'pointer',
     color: 'var(--brand-primary)',
-    fontSize: 12.5, fontWeight: 500, cursor: 'pointer',
     minHeight: 'unset', minWidth: 'unset',
     WebkitTapHighlightColor: 'transparent',
   };
@@ -146,41 +145,36 @@ export default function PublishMediaUploader({ images = [], videoUrl = '', onIma
     minHeight: 'unset', minWidth: 'unset',
   };
 
+  // The three ways in, behind the one icon.
+  const choices = [
+    { icon: Camera, label: 'צילום תמונה', run: () => openCamera(cameraRef) },
+    { icon: Video, label: 'הקלטת וידאו', run: () => openCamera(videoRef) },
+    { icon: ImagePlus, label: 'העלאה מהמכשיר', run: () => galleryRef.current?.click() },
+  ];
+
   return (
     <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid var(--border-1)' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
-        <button type="button" onClick={() => openCamera(cameraRef)} disabled={uploading} style={pill}>
-          <Camera size={14} strokeWidth={2.2} />
-          צילום
-        </button>
-        <button type="button" onClick={() => openCamera(videoRef)} disabled={uploading} style={pill}>
-          <Video size={14} strokeWidth={2.2} />
-          וידאו
-        </button>
-        <button type="button" onClick={() => galleryRef.current?.click()} disabled={uploading} style={pill}>
-          <ImagePlus size={14} strokeWidth={2.2} />
-          העלאה
-        </button>
-
-        {uploading && (
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5, fontWeight: 700, color: 'var(--text-3)' }}>
-            <Loader2 size={13} className="animate-spin" />
-            מעלה...
-          </span>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+        {showUpload && (
+          <button
+            type="button"
+            onClick={() => setMenuOpen(true)}
+            disabled={uploading}
+            style={iconBtn}
+            aria-label="הוספת מדיה"
+            title="הוספת מדיה"
+          >
+            {uploading ? <Loader2 size={17} className="animate-spin" /> : <Upload size={17} strokeWidth={2.2} />}
+          </button>
         )}
-
-        <span style={{ flex: 1 }} />
-
-        {!uploading && (
-          <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text-3)' }}>
-            {images.length}/{MAX_IMAGES}
-          </span>
-        )}
+        {actions}
+        <span style={{ flex: 1, minWidth: 4 }} />
+        {trailing}
       </div>
 
       {/* The media the publisher actually attached — same row, under the text */}
       {hasMedia && (
-        <div style={{ display: 'flex', gap: 8, overflowX: 'auto', marginTop: 10, paddingBottom: 2 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, overflowX: 'auto', marginTop: 10, paddingBottom: 2 }}>
           {images.map((url, i) => (
             <div key={url + i} style={thumb}>
               <button
@@ -213,6 +207,9 @@ export default function PublishMediaUploader({ images = [], videoUrl = '', onIma
               </button>
             </div>
           )}
+          <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text-3)', flexShrink: 0 }}>
+            {images.length}/{MAX_IMAGES}
+          </span>
         </div>
       )}
 
@@ -243,8 +240,49 @@ export default function PublishMediaUploader({ images = [], videoUrl = '', onIma
         onChange={e => { handleFiles(e.target.files); e.target.value = ''; }}
       />
 
+      {/* ── THE THREE WAYS IN ────────────────────────────────────────────────
+          Closed in the same tap that opens the picker: the choice runs inside
+          the tap handler, so the file input still opens from the visitor's own
+          gesture (iOS refuses it otherwise). */}
+      {menuOpen && createPortal(
+        <div className="mobile-sheet-overlay" onClick={() => setMenuOpen(false)}>
+          <div
+            className="mobile-sheet"
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxWidth: 440, padding: '0 16px 18px' }}
+          >
+            <div className="j-sheet-handle" />
+            <div style={{ padding: '14px 4px 8px', fontSize: 15, fontWeight: 800, color: 'var(--text-1)' }}>
+              הוספת מדיה למשימה
+            </div>
+            {choices.map(({ icon: Icon, label, run }) => (
+              <button
+                key={label}
+                type="button"
+                onClick={() => { setMenuOpen(false); run(); }}
+                style={{
+                  width: '100%', display: 'flex', alignItems: 'center', gap: 12,
+                  padding: '11px 6px', background: 'none', border: 'none',
+                  borderTop: '1px solid var(--border-1)', cursor: 'pointer', textAlign: 'start',
+                }}
+              >
+                <span style={{
+                  width: 38, height: 38, borderRadius: 12, flexShrink: 0,
+                  background: 'var(--brand-primary-light)', color: 'var(--brand-primary)',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                }}>
+                  <Icon size={18} strokeWidth={2.1} />
+                </span>
+                <span style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--text-1)' }}>{label}</span>
+              </button>
+            ))}
+          </div>
+        </div>,
+        document.body
+      )}
+
       {/* Tapping an attached photo or video opens it full screen — the publisher
-          can check what they actually attached instead of guessing from a 46px
+          can check what they actually attached instead of guessing from a small
           thumbnail, and swipe between the items. */}
       <MediaLightbox
         isOpen={viewerIndex !== null}

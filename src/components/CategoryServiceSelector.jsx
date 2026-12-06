@@ -4,23 +4,26 @@ import { useLanguage } from '@/lib/LanguageContext';
 
 /**
  * CategoryServiceSelector — the category picker, built from the Brand's ACTUAL
- * services. Nothing is hardcoded: every category the Brand offers is reachable,
+ * catalogue. Nothing is hardcoded: every category the Brand offers is reachable,
  * and a category added globally appears here with no code change.
  *
- * - A Brand built on a SINGLE root IS that niche → its services are listed flat,
- *   with no intermediate step.
- * - A BROAD Brand groups its services under their canonical root, so the picker
- *   mirrors the real catalogue (including roots whose services live one level
- *   deeper).
+ * ── ONE LEVEL ON THE PLATFORM, TWO ON A BRAND ───────────────────────────────
+ * On the platform's own surface a publisher chooses the CATEGORY (אינסטלציה,
+ * חשמל, הובלה) and that is the whole question. The jobs listed beneath a trade
+ * ("נזילה", "סתימה"…) are the app's own vocabulary: asking for them was a second
+ * question with no benefit, because a task is still FILED under an actionable
+ * service. That service is resolved from what the publisher wrote (resolveRoot)
+ * and the category's own generic service stands in when the text names none.
  *
- * The value handed to the form is always an ACTIONABLE category key — the one
- * that owns the global task form and its Brand-aware content.
+ * A Brand's own surface is the opposite case: there the services ARE its
+ * categories (a plumbers site lists exactly the plumbing jobs), so the two-level
+ * picker stays exactly as it was.
  */
-export default function CategoryServiceSelector({ value, onChange, allowHistorical = false, onRootChange }) {
+export default function CategoryServiceSelector({ value, onChange, allowHistorical = false, onRootChange, resolveRoot, compact = false }) {
   // `rootGroups` is the shared grouping (categoryTree.categoryRootGroups) — the
   // same list the published-tasks empty state renders, so the picker here and the
   // category rail there can never diverge in content or order.
-  const { categories, rootGroups: roots, globalMap, isLoading } = useBrandCategories();
+  const { categories, rootGroups: roots, globalMap, isLoading, isPlatformBrand } = useBrandCategories();
   const { t } = useLanguage();
 
   const selectedRoot =
@@ -49,9 +52,46 @@ export default function CategoryServiceSelector({ value, onChange, allowHistoric
   const historical = allowHistorical && value && !categories.some((c) => c.value === value);
   const historicalOption = historical && <option value={value}>{globalMap[value]?.label || value} (היסטורי)</option>;
 
+  // The inline picker inside the publish form's description box is a single
+  // compact control, not a full-width field with the form's padding.
+  const selectClass = compact ? 'j-input' : 'j-input p-3';
+  const selectStyle = compact
+    ? { height: 34, fontSize: 12.5, fontWeight: 700, padding: '0 6px', borderRadius: 10, maxWidth: 180, background: 'var(--surface-2)', borderColor: 'var(--pub-border)', color: 'var(--text-1)' }
+    : undefined;
+
+  // The actionable service a chosen CATEGORY is filed under: the one the text
+  // names, else the category's generic service, else its first one.
+  const serviceForRoot = (key) => {
+    const r = roots.find((x) => x.key === key);
+    const services = (r?.services || []).map((s) => s.value);
+    if (!services.length) return key;
+    if (services.length === 1) return services[0];
+    return resolveRoot?.(key) || services.find((s) => /_other$/.test(s)) || services[0];
+  };
+
+  // ── THE PLATFORM: ONE LIST, THE CATEGORIES THEMSELVES ─────────────────────
+  if (isPlatformBrand && roots.length > 1) {
+    return <select
+      className={selectClass}
+      style={selectStyle}
+      aria-label={t('ct_category')}
+      value={selectedRoot || (historical ? value : '')}
+      onChange={(e) => {
+        const key = e.target.value;
+        setRoot(key);
+        onRootChange?.(key);
+        onChange(serviceForRoot(key));
+      }}
+    >
+      <option value="" disabled>בחרו קטגוריה</option>
+      {historicalOption}
+      {roots.map((r) => <option key={r.key} value={r.key}>{r.icon} {r.label}</option>)}
+    </select>;
+  }
+
   // Single niche — the Brand IS one root, so its services are the choice.
   if (roots.length <= 1) {
-    return <select className="j-input p-3" aria-label={t('ct_category')} value={value} onChange={(e) => onChange(e.target.value)}>
+    return <select className={selectClass} style={selectStyle} aria-label={t('ct_category')} value={value} onChange={(e) => onChange(e.target.value)}>
       <option value="" disabled>בחרו קטגוריה</option>
       {historicalOption}
       {categories.map(option)}
@@ -63,7 +103,7 @@ export default function CategoryServiceSelector({ value, onChange, allowHistoric
   const direct = !!active && active.services.length === 1 && active.services[0].value === active.key;
 
   return <div className="space-y-3">
-    <select className="j-input p-3" aria-label={t('ct_category')} value={root} onChange={(e) => {
+    <select className={selectClass} style={selectStyle} aria-label={t('ct_category')} value={root} onChange={(e) => {
       const key = e.target.value;
       setRoot(key);
       onRootChange?.(key);
@@ -76,7 +116,8 @@ export default function CategoryServiceSelector({ value, onChange, allowHistoric
       {roots.map((r) => <option key={r.key} value={r.key}>{r.icon} {r.label}</option>)}
     </select>
     {active && !direct && <select
-      className="j-input p-3"
+      className={selectClass}
+      style={selectStyle}
       aria-label="בחירת שירות"
       value={active.services.some((s) => s.value === value) ? value : ''}
       onChange={(e) => onChange(e.target.value)}

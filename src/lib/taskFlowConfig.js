@@ -210,7 +210,10 @@ export const TASK_FLOW_CONFIG = {
   // ── 🚛 הובלה ────────────────────────────────────────────────────────────────
   moving: {
     label: '🚛 הובלה',
-    keywords: ['הובלה', 'להוביל', 'ארגזים', 'רהיטים', 'מעבר דירה', 'משאית', 'ואן', 'עזרה בהובלה', 'נשיאה', 'לפרק', 'להרכיב', 'להעביר ריהוט'],
+    // 'להרכיב' was here and it is not a moving word: assembling a table was
+    // filed as a transport job because this was the only list that named it.
+    // Assembling belongs to the category that does it (see SERVICE_KEYWORDS).
+    keywords: ['הובלה', 'להוביל', 'ארגזים', 'רהיטים', 'מעבר דירה', 'משאית', 'ואן', 'עזרה בהובלה', 'נשיאה', 'לפרק', 'להעביר ריהוט'],
     priceRange: { min: 300, max: 1200 },
     extraFields: [
       { key: 'to_address', type: 'address', label: 'כתובת יעד — לאן מובילים? *', placeholder: 'עיר, רחוב...' },
@@ -1300,7 +1303,25 @@ export const getCategoryConfig = (category) => {
 
 export const getCategoryExtraFields = (category) => getCategoryConfig(category).extraFields || [];
 
-export const getCategoryKeywords = (category) => getCategoryConfig(category).keywords || [];
+/**
+ * KEYWORDS FOR THE CATALOGUE'S OWN SERVICES.
+ *
+ * The services created in the global catalogue ("הרכבת רהיטים", "תליית
+ * טלוויזיות", …) own their questions but no keyword list, so the text could
+ * never point AT them — the words a publisher writes only ever matched the older
+ * categories, and "להרכיב שולחן" landed on הובלה because that was the only list
+ * that contained "להרכיב". These are the words that name the job itself. A
+ * service with no entry here still owns no keywords, exactly as before.
+ */
+const SERVICE_KEYWORDS = {
+  furniture_assembly: ['הרכבת רהיטים', 'הרכבת רהיט', 'להרכיב', 'הרכבה', 'שולחן', 'כיסא', 'כיסאות', 'ארון', 'רהיט', 'רהיטים', 'איקאה', 'IKEA'],
+  bed_assembly: ['הרכבת מיטה', 'הרכבת מיטות', 'מיטה', 'מיטות'],
+  picture_hanging: ['תליית תמונה', 'תליית תמונות', 'תמונה', 'תמונות', 'מסגרת'],
+  shelf_install: ['התקנת מדף', 'התקנת מדפים', 'מדף', 'מדפים'],
+  tv_mounting: ['תליית טלוויזיה', 'תליית טלוויזיות', 'טלוויזיה', 'טלויזיה', 'טלוויזיות', 'מסך'],
+};
+
+export const getCategoryKeywords = (category) => SERVICE_KEYWORDS[category] || getCategoryConfig(category).keywords || [];
 
 export const getCategoryPriceRange = (category) => getCategoryConfig(category).priceRange || { min: 100, max: 500 };
 
