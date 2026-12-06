@@ -1683,10 +1683,13 @@ export default function CreateTask() {
                 gone: the bar already says how far along this is, and naming it
                 only added a row of small type above the fields. */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '0 14px 2px' }}>
-              <div style={{ flex: 1, height: 4, background: 'rgba(255,255,255,0.16)', borderRadius: 99, overflow: 'hidden' }}>
-                <div style={{ height: '100%', width: `${pct}%`, background: pct === 100 ? '#4ade80' : 'rgba(255,255,255,0.8)', borderRadius: 99, transition: 'width 0.4s ease' }} />
+              <div style={{ flex: 1, height: 5, background: 'rgba(255,255,255,0.18)', borderRadius: 99, overflow: 'hidden' }}>
+                <div style={{ height: '100%', width: `${pct}%`, background: pct === 100 ? '#4ade80' : 'rgba(255,255,255,0.85)', borderRadius: 99, transition: 'width 0.4s ease' }} />
               </div>
-              <span style={{ fontSize: 10.5, fontWeight: 800, minWidth: 30, textAlign: 'end', color: pct === 100 ? '#4ade80' : 'rgba(255,255,255,0.75)' }}>{pct}%</span>
+              {/* The percentage is read at a glance while the form is being
+                  filled, so it is a step larger and brighter than the caption
+                  it replaced — still one short number, never a second row. */}
+              <span style={{ fontSize: 12.5, fontWeight: 800, minWidth: 34, textAlign: 'end', color: pct === 100 ? '#4ade80' : 'rgba(255,255,255,0.92)' }}>{pct}%</span>
             </div>
           </div>
         );
@@ -1818,7 +1821,7 @@ export default function CreateTask() {
               lower line. This line is painted on the BOX instead, exactly where
               the first line of text goes, so it is there focused or not, and it
               disappears the instant there is a character to show. */}
-          {!form.description && (
+          {!String(form.description || '').trim() && (
             <div
               aria-hidden="true"
               style={{
@@ -1830,7 +1833,12 @@ export default function CreateTask() {
               {contentFor(form.category)?.descriptionExample || t('ct_describe_ph')}
             </div>
           )}
-          <Textarea placeholder=""
+          {/* `block`, not the component's own `flex`: a textarea laid out as a
+              flex container puts its first line — and the caret — at the
+              container's own baseline instead of at the top, which is why the
+              empty field looked like it had no caret line at all and the typing
+              started on a lower line. tailwind-merge lets this replace `flex`. */}
+          <Textarea placeholder="" className="block"
             value={form.description}
             onChange={e => { set('description', e.target.value); setErrors(p => ({...p, description: false})); setModerationErrors(p => ({...p, description: null, categoryMismatch: null})); }}
             onBlur={() => {
@@ -1847,7 +1855,7 @@ export default function CreateTask() {
             // text, so a detailed description is never typed inside a small box —
             // and an empty one does not take a third of the screen.
             onInput={e => { const el = e.currentTarget; el.style.height = 'auto'; el.style.height = `${Math.min(Math.max(el.scrollHeight, 104), 360)}px`; }}
-            style={{ background: 'transparent', border: 'none', borderRadius: 0, boxShadow: 'none', padding: 0, resize: 'none', minHeight: 104, lineHeight: 1.6, fontSize: 16, fontWeight: 400 }} rows={4}
+            style={{ display: 'block', width: '100%', background: 'transparent', border: 'none', borderRadius: 0, boxShadow: 'none', padding: 0, resize: 'none', minHeight: 104, lineHeight: 1.6, fontSize: 16, fontWeight: 400 }} rows={4}
           />
           {/* Attach, dictate and categorise — one line under the text. */}
           <MediaUploader
@@ -2213,20 +2221,10 @@ export default function CreateTask() {
           )}
           {hasActiveApplications && <p style={{ fontSize: 12, color: 'var(--color-danger)', marginBottom: 6 }}>{t('ct_price_locked')}</p>}
           {errors.price && <p style={{ fontSize: 11, color: '#ef4444', marginBottom: 6 }}>{t('ct_required')}</p>}
-          {/* ── WHAT HAPPENS AFTER THE NUMBER ─────────────────────────────────
-              The one fact a publisher needs before typing a price: nothing is
-              charged now. It is short, stated plainly and carries the green that
-              means "no risk" everywhere else in the app. What the number MEANS —
-              that this is the offer, and that the publisher picks who to go with
-              — belongs with the rest of the step's explanation, one tap away in
-              the question mark beside the heading, not as a second grey line
-              nobody reads. */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-            <ShieldCheck size={16} color="var(--color-success)" strokeWidth={2.2} style={{ flexShrink: 0 }} />
-            <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--color-success)' }}>
-              {t('ct_no_pay_now')}
-            </span>
-          </div>
+          {/* The "nothing is charged now" reassurance lives ONCE, in the bar
+              above the publish button, where it is read at the moment it
+              matters. Repeating it here only added a second green line between
+              the field and the suggestion. */}
           <PriceSuggestion
             category={form.category}
             estimatedTime={form.estimated_time}
@@ -2374,15 +2372,35 @@ export default function CreateTask() {
           only its position changed. */}
       {(!isSliderForm || stepIdx === wizardTotal - 1) && (
         <div ref={fieldRefs.publishBtn} style={{ flexShrink: 0, background: 'var(--pub-bg)', borderTop: '1px solid var(--pub-border)', padding: '2px 16px max(8px, env(safe-area-inset-bottom))' }}>
-          {!isEditMode && (
-            <button
-              type="button"
-              onClick={() => setShowPreview(true)}
-              style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5, background: 'none', border: 'none', padding: '4px 0', cursor: 'pointer', color: 'var(--brand-primary)', fontSize: 12.5, fontWeight: 500, minHeight: 'unset' }}
-            >
-              <Eye size={14} /> {t('preview_action')}
-            </button>
-          )}
+          {/* ── THE BAR'S ONE QUIET ROW ───────────────────────────────────────
+              Two things belong beside the publish button and neither may take
+              height from it: the reassurance that pressing it costs nothing
+              today, and the way to look the task over first. They share ONE row
+              — the message on the reading side, the preview at the end — so the
+              bar stays as short as it was while both got the room they needed.
+              The preview is a real tap target now (40px, not a 20px line) and
+              still plain blue text: the filled button below is the only thing
+              on this bar that looks like an action. */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 600, color: 'var(--color-success)', lineHeight: 1.3 }}>
+              <ShieldCheck size={14} color="var(--color-success)" strokeWidth={2.2} style={{ flexShrink: 0 }} />
+              {t('ct_no_pay_now')}
+            </span>
+            {!isEditMode && (
+              <button
+                type="button"
+                onClick={() => setShowPreview(true)}
+                style={{
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5,
+                  background: 'none', border: 'none', padding: '0 6px', minHeight: 40,
+                  cursor: 'pointer', color: 'var(--brand-primary)',
+                  fontSize: 13, fontWeight: 700, flexShrink: 0,
+                }}
+              >
+                <Eye size={15} /> {t('preview_action')}
+              </button>
+            )}
+          </div>
           <button
             onClick={handleSubmit}
             disabled={loading}
