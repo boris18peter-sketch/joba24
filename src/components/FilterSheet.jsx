@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { X, MapPin, Sparkles, DollarSign, Zap, ArrowUpDown, CreditCard, FileText } from 'lucide-react';
 import { useLanguage } from '@/lib/LanguageContext';
 import { getCityLabel } from '@/lib/cityLabels';
+import { isTaskFormFieldOn } from '@/lib/taskFormFields';
 
 const cities = ['תל אביב', 'ירושלים', 'חיפה', 'באר שבע', 'ראשון לציון', 'פתח תקווה', 'נתניה', 'הרצליה', 'חולון', 'בת ים'];
 
@@ -43,8 +44,18 @@ function SectionLabel({ icon: Icon, children }) {
   );
 }
 
-export default function FilterSheet({ open, onClose, filters, onApply, hasForYou = false }) {
+export default function FilterSheet({ open, onClose, filters, onApply, hasForYou = false, settings }) {
   const { t, isRTL, lang } = useLanguage();
+
+  // ── THE FILTER OFFERS ONLY WHAT THE TASK FORM ACTUALLY ASKS ────────────────
+  // The admin can switch a field off in the dashboard (Dashboard → Task Form),
+  // and until now the filter kept offering it: a "payment method" filter over
+  // tasks that never ask for a payment method could only ever return nothing,
+  // or silently return everything. Each filter now follows the field it filters
+  // on, read from the SAME switch the form reads, so the two can never disagree.
+  const showPayment  = isTaskFormFieldOn(settings, 'payment_method');
+  const showInvoice  = isTaskFormFieldOn(settings, 'requirements');
+  const showUrgency  = isTaskFormFieldOn(settings, 'urgency');
 
   const URGENCY_FILTER_TAGS = [
     { value: 'immediate', label: t('urgency_immediate') },
@@ -70,6 +81,7 @@ export default function FilterSheet({ open, onClose, filters, onApply, hasForYou
   const SORT_OPTIONS = [
     { val: '',           label: t('sort_relevant') },
     { val: 'newest',     label: t('sort_newest') },
+    { val: 'oldest',     label: t('sort_oldest', 'הוותיקות ביותר') },
     { val: 'price_desc', label: t('sort_price_high') },
     { val: 'price_asc',  label: t('sort_price_low') },
   ];
@@ -179,8 +191,8 @@ export default function FilterSheet({ open, onClose, filters, onApply, hasForYou
             </div>
           </div>
 
-          {/* Urgency — 2-col grid */}
-          <div>
+          {/* Urgency — 2-col grid. Only when the task form asks for urgency. */}
+          {showUrgency && <div>
             <SectionLabel icon={Zap}>{t('filter_urgency')}</SectionLabel>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 7 }}>
               {URGENCY_FILTER_TAGS.map(tag => (
@@ -190,10 +202,11 @@ export default function FilterSheet({ open, onClose, filters, onApply, hasForYou
                 />
               ))}
             </div>
-          </div>
+          </div>}
 
-          {/* Requires invoice toggle */}
-          <div
+          {/* Requires invoice toggle — the invoice is one of the requirements,
+              so it is offered only while that part of the form is on. */}
+          {showInvoice && <div
             style={{
               background: local.requires_invoice ? '#faf5ff' : '#fafafa',
               border: `1.5px solid ${local.requires_invoice ? '#a855f7' : 'var(--border-1)'}`,
@@ -220,10 +233,11 @@ export default function FilterSheet({ open, onClose, filters, onApply, hasForYou
             }}>
               {local.requires_invoice && <div style={{ width: 8, height: 8, borderRadius: '50%', background: 'white' }} />}
             </div>
-          </div>
+          </div>}
 
-          {/* Payment method — 3-col grid */}
-          <div>
+          {/* Payment method — 3-col grid. Only when the form asks how the
+              publisher will pay. */}
+          {showPayment && <div>
             <SectionLabel icon={CreditCard}>{t('filter_payment')}</SectionLabel>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 7 }}>
               {PAYMENT_METHODS.map(pm => (
@@ -233,7 +247,7 @@ export default function FilterSheet({ open, onClose, filters, onApply, hasForYou
                 />
               ))}
             </div>
-          </div>
+          </div>}
 
           {/* Sort — 3-col + 1 row */}
           <div>

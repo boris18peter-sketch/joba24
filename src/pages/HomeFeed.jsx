@@ -610,6 +610,9 @@ export default function HomeFeed() {
   // Override sort if user manually picks one
   const sortedByFilter = useMemo(() => {
     if (filters.sortBy === 'newest') return [...rankedTasks].sort((a,b) => new Date(b.created_date) - new Date(a.created_date));
+    // The other end of the same date order: the tasks that have been waiting
+    // longest, so a publisher's older job is not buried under today's.
+    if (filters.sortBy === 'oldest') return [...rankedTasks].sort((a,b) => new Date(a.created_date) - new Date(b.created_date));
     if (filters.sortBy === 'price_desc') return [...rankedTasks].sort((a,b) => b.price - a.price);
     if (filters.sortBy === 'price_asc') return [...rankedTasks].sort((a,b) => a.price - b.price);
     return rankedTasks;
@@ -1156,7 +1159,7 @@ export default function HomeFeed() {
       </div>
 
 
-      <FilterSheet open={showFilters} onClose={() => setShowFilters(false)} filters={filters} onApply={setFilters} hasForYou={behavioralProfile?.hasStrongPattern} />
+      <FilterSheet open={showFilters} onClose={() => setShowFilters(false)} filters={filters} onApply={setFilters} hasForYou={behavioralProfile?.hasStrongPattern} settings={jobaSettings} />
 
 
 

@@ -149,7 +149,19 @@ export default function PriceSuggestion({ category, estimatedTime, description, 
   const amount = round10((result.min + result.max) / 2);
 
   const conf = CONFIDENCE_STYLE[result.confidence] || CONFIDENCE_STYLE.low;
-  const hasAnalysis = !!(result.identified || result.requiredWork || result.materials);
+  // ── A MATERIALS LINE ONLY WHEN THERE ARE MATERIALS ────────────────────────
+  // The model used to answer the materials field even when the answer was
+  // "nothing special is needed", and the card printed it: a line telling the
+  // publisher that a task they never mentioned materials for needs no
+  // materials reads as noise, and on a job that frightens people ("why is it
+  // talking about materials?") it reads as a warning. A line is shown only
+  // when there is a real cost behind it, and a negation that slips through is
+  // dropped rather than displayed.
+  const materialsText = String(result.materials || '').trim();
+  const hasMaterials = Number(result.materials_cost_max) > 0
+    && materialsText.length > 0
+    && !/^(לא |אין |ללא |nothing|no )/i.test(materialsText);
+  const hasAnalysis = !!(result.identified || result.requiredWork || hasMaterials);
   const Chevron = isRTL ? ChevronLeft : ChevronRight;
   const suffix = isHourly ? t('ps_hourly_suffix') : '';
   const divider = <div style={{ height: 1, background: 'var(--border-2)', margin: '7px 0' }} />;
@@ -215,7 +227,7 @@ export default function PriceSuggestion({ category, estimatedTime, description, 
             </div>
             <AnalysisRow icon={<Search size={11} color="var(--brand-primary)" />} label={t('ps_identified')} value={result.identified} />
             <AnalysisRow icon={<Wrench size={11} color="var(--brand-primary)" />} label={t('ps_required')} value={result.requiredWork} />
-            <AnalysisRow icon={<Package size={11} color="var(--brand-primary)" />} label={t('ps_materials')} value={result.materials} />
+            {hasMaterials && <AnalysisRow icon={<Package size={11} color="var(--brand-primary)" />} label={t('ps_materials')} value={materialsText} />}
             <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 5 }}>
               <span style={{ fontSize: 10, fontWeight: 600, color: 'var(--text-2)' }}>{t('ps_confidence')}:</span>
               <span style={{ fontSize: 9.5, fontWeight: 700, background: conf.bg, color: conf.color, borderRadius: 999, padding: '1px 7px' }}>

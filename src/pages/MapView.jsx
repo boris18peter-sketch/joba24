@@ -18,6 +18,8 @@ import { useAuth } from '@/lib/AuthContext';
 import { useLanguage } from '@/lib/LanguageContext';
 import { useTaskTranslation } from '@/hooks/useTaskTranslation';
 import FilterSheet from '@/components/FilterSheet';
+import CreditIcon from '@/components/CreditIcon';
+import { useJobaSettings } from '@/hooks/useJobaSettings';
 import { localizedCategoryLabel } from '@/lib/brand/categoryLabels';
 import { useBrand } from '@/lib/brand/BrandProvider';
 import { resolveTheme } from '@/lib/brand/themeTokens';
@@ -118,7 +120,7 @@ export default function MapView() {
   const [mapToken, setMapToken] = useState('');
 
   // Filters
-  const [filters, setFilters] = useState({ minPrice: '', maxPrice: '', time: '', city: '', categories: [], approvalMode: '', sortBy: '', urgency_tag: '' });
+  const [filters, setFilters] = useState({ minPrice: '', maxPrice: '', time: '', city: '', categories: [], approvalMode: '', sortBy: '', urgency_tag: '', forYou: false });
   const [showFilters, setShowFilters] = useState(false);
   const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
 
@@ -177,7 +179,25 @@ export default function MapView() {
   // used to download its own full copy under a second key.
   const { data: tasks = [] } = useQuery(openTasksQuery());
 
-  const hasSheetFilters = !!(filters.city || filters.minPrice || filters.maxPrice || filters.time || filters.approvalMode || filters.sortBy || filters.urgency_tag);
+  // The task form's own switches, so the filter sheet offers only the questions
+  // the form actually asks (see FilterSheet).
+  const { settings: jobaSettings } = useJobaSettings();
+
+  // ── "FOR YOU" ON THE MAP ──────────────────────────────────────────────────
+  // The map's filter sheet was missing the one filter the feed has. It is the
+  // same idea here: the trades the worker chose and the cities they work in.
+  // With neither chosen there is nothing to personalise from, so the toggle is
+  // not offered at all rather than shown and then doing nothing.
+  const forYouCategories = me?.preferred_categories || [];
+  const forYouCities = me?.preferred_cities || [];
+  const hasForYou = forYouCategories.length > 0 || forYouCities.length > 0;
+  const matchesForYou = (t) => {
+    if (forYouCategories.length && forYouCategories.some(c => categoryMatches(categoryKeyForTask(t), c, categoryMap))) return true;
+    if (forYouCities.length && t.city && forYouCities.includes(t.city)) return true;
+    return false;
+  };
+
+  const hasSheetFilters = !!(filters.city || filters.minPrice || filters.maxPrice || filters.time || filters.approvalMode || filters.sortBy || filters.urgency_tag || filters.forYou);
 
   const displayTasks = tasks.filter(t => {
     if (t.status !== 'OPEN') return false;
@@ -188,6 +208,7 @@ export default function MapView() {
     if (filters.categories?.length > 0 && !filters.categories.some(k => categoryMatches(categoryKeyForTask(t), k, categoryMap))) return false;
     if (filters.approvalMode && t.approval_mode !== filters.approvalMode) return false;
     if (filters.urgency_tag && t.urgency_tag !== filters.urgency_tag) return false;
+    if (filters.forYou && !matchesForYou(t)) return false;
     return true;
   }).map(t => {
     const lat = parseFloat(t.lat), lng = parseFloat(t.lng);
@@ -494,7 +515,7 @@ export default function MapView() {
           </div>
         )}
 
-        <FilterSheet open={showFilters} onClose={() => setShowFilters(false)} filters={filters} onApply={setFilters} />
+        <FilterSheet open={showFilters} onClose={() => setShowFilters(false)} filters={filters} onApply={setFilters} hasForYou={hasForYou} settings={jobaSettings} />
 
         {/* ════════════════════════════════
              WAZE-STYLE NAV HUD
@@ -674,6 +695,17 @@ export default function MapView() {
               )}
               <span style={{ background: 'var(--brand-primary-light)', border: '1px solid var(--border-2)', color: 'var(--brand-primary)', borderRadius: 20, padding: '2px 8px', fontSize: 10.5, fontWeight: 700 }}>
                 {localizedCategoryLabel(categoryKeyForTask(selectedTask), categoryMap[categoryKeyForTask(selectedTask)], lang, t)}
+              </span>
+              {/* ── WHAT IT COSTS TO APPLY ──────────────────────────────────
+                  The worker standing on the map had no idea what committing to
+                  this task would take from their balance until the apply sheet
+                  opened. It is shown here, on the card itself, computed the way
+                  the apply sheet and the task sheet compute it (a share of the
+                  price, never less than one), so all three always agree. */}
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, background: 'var(--surface-3)', border: '1px solid var(--border-1)', color: 'var(--text-1)', borderRadius: 20, padding: '2px 8px', fontSize: 10.5, fontWeight: 800 }}>
+                <CreditIcon size={11} />
+                {Math.max(1, Math.round((selectedTask.price || 0) * 0.05))}
+                <span style={{ fontWeight: 600, color: 'var(--text-2)' }}>{t('credits_to_apply', "ג'ובות להגשה")}</span>
               </span>
             </div>
 

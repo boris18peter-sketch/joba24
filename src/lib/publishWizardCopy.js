@@ -57,7 +57,7 @@ function locationCopy(fieldOn) {
 
 const COPY = {
   category: {
-    title: 'מה צריך לעשות?',
+    title: 'איך אפשר לעזור לך היום?',
     hint: 'בחרו את סוג השירות. מהרגע הזה הטופס מתאים את עצמו ושואל רק את מה שרלוונטי.',
   },
   category_form: {

@@ -5,7 +5,14 @@ import { applyCreditDeltas } from '../../shared/userCredits.ts';
 
 /**
  * Cron job — runs every hour.
- * Expires OPEN tasks whose `expires_at` has passed, OR tasks older than 48h with no expiry set.
+ * Expires OPEN tasks whose `expires_at` has passed.
+ *
+ * ── A TASK WITHOUT AN EXPIRY STAYS OPEN ────────────────────────────────────
+ * There used to be a second rule: an OPEN task with no `expires_at` was expired
+ * once it was 48 hours old. That made 48h an invisible default the publisher
+ * never chose — the form's own default is "ללא תוקף", so the app said the task
+ * had no time limit and the cron quietly closed it after two days anyway.
+ * Now a task lapses only when a real expiry was set for it.
  * Refunds credits to ALL applicants (pending or approved).
  */
 Deno.serve(async (req) => {
@@ -22,7 +29,6 @@ Deno.serve(async (req) => {
     if (denied) return denied;
 
     const now = new Date().toISOString();
-    const fallbackCutoff = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
 
     // ── The database decides which tasks can have expired ───────────────────
     // This used to download EVERY open task — with no limit at all, and every
@@ -33,17 +39,12 @@ Deno.serve(async (req) => {
     // The two ways a task can lapse are now the query itself, so a healthy
     // marketplace reads nothing at all.
     //
-    // It is deliberately a SUPERSET: "has an expiry that has passed" OR "was
-    // created before the fallback cutoff". A task with no expiry set falls to
-    // the second branch, which is exactly what the rule below then applies. The
-    // precise rule is still re-applied to every row that comes back, so the two
-    // can never disagree.
+    // The query asks the database for exactly the one condition that can lapse
+    // a task — a real expiry that has passed — and the rule is then re-applied
+    // to every row that comes back, so the two can never disagree.
     const expiryQuery = {
       status: 'OPEN',
-      $or: [
-        { expires_at: { $lt: now } },
-        { created_date: { $lt: fallbackCutoff } },
-      ],
+      expires_at: { $lt: now },
     };
 
     const openTasks = [];
@@ -56,10 +57,7 @@ Deno.serve(async (req) => {
       skip += pageSize;
     }
 
-    const expiredTasks = openTasks.filter(t => {
-      if (t.expires_at) return t.expires_at < now;
-      return t.created_date && t.created_date < fallbackCutoff;
-    });
+    const expiredTasks = openTasks.filter(t => !!t.expires_at && t.expires_at < now);
 
     if (expiredTasks.length === 0) {
       console.log('✅ No expired tasks found');

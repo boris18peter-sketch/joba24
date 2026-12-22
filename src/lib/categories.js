@@ -53,7 +53,26 @@ export const getCategoryPluralLabel = (value, t) => {
   return CATEGORIES.find(c => c.value === value)?.label || 'עובדים';
 };
 
-// Categories that use hourly pricing (rate × hours = total)
-// getCategoryPluralLabel — pluralized category label with i18n support
-export const HOURLY_CATEGORIES = ['babysitting', 'elderly_care', 'pets', 'tutoring', 'fitness'];
-export const isHourlyCategory = (category) => HOURLY_CATEGORIES.includes(category);
+// Categories that use hourly pricing (rate × hours = total).
+//
+// The work here is sold by TIME, not by the job: a babysitter, a cleaner or a
+// tutor quotes a rate and the publisher says for how long. Everything else in
+// the catalogue (plumbing, moving, delivery…) is priced per task.
+//
+// Cleaning was missing from this list, so "ניקיון" asked for a single total and
+// the publisher had to work out the hourly arithmetic in their head.
+export const HOURLY_CATEGORIES = [
+  'babysitting', 'elderly_care', 'pets', 'tutoring', 'fitness',
+  'cleaning', 'personal_help', 'gardening', 'events',
+];
+/**
+ * Is this category priced by the hour?
+ * Matches the ROOT and any service under it (`cleaning` and `cleaning_deep`),
+ * so a task filed under a child service is still hourly — before this, only the
+ * exact root key matched and a child silently fell back to a single total.
+ */
+export const isHourlyCategory = (category) => {
+  if (!category) return false;
+  const key = String(category);
+  return HOURLY_CATEGORIES.some(root => key === root || key.startsWith(`${root}_`));
+};

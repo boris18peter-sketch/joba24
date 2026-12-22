@@ -879,6 +879,28 @@ export default function CreateTask() {
   })();
   const wizardCanAdvance = !wizardMissing;
 
+  // ── WHICH STEPS ALREADY HOLD SOMETHING ────────────────────────────────────
+  // The wizard bar prints a green tick beside every step that has content, so a
+  // publisher can see how much of the form is already behind them — the single
+  // strongest nudge to finish the last step. It reads the SAME state the form
+  // submits, so a tick can never appear for a field that is still empty.
+  const stepHasContent = (key) => {
+    switch (key) {
+      case 'description': return !!String(form.description || '').trim();
+      case 'location_name': return !!(form.location_name && addressConfirmed);
+      case 'price': return isHourly ? !!(form.hourly_rate && form.hours) : !!form.price;
+      case 'payment_method': return !!form.payment_method;
+      case 'contactPhone': return String(form.contactPhone || '').replace(/\D/g, '').length >= 9;
+      case 'category_form': return Object.values(categoryDetails || {}).some(v => (Array.isArray(v) ? v.length > 0 : !!String(v ?? '').trim()));
+      case 'requirements': return Object.values(form.requirements || {}).some(v => v === true || (typeof v === 'string' && v.trim()));
+      case 'schedule': return !!(form.urgency_tag || form.scheduled_time || form.expiry_hours);
+      case 'story': return !!form.is_story;
+      case 'verification': return !!form.verification_required;
+      default: return false;
+    }
+  };
+  const wizardDone = wizardSectionKeys.map(stepHasContent);
+
   const collectRequiredErrors = () => {
     const errs = {};
     const values = requiredValues();
@@ -1989,7 +2011,10 @@ export default function CreateTask() {
               }}
             />
           </div>
-          {errors.location_name && <p style={{ fontSize: 11, color: '#ef4444', marginTop: 4 }}>{t('ct_addr_err')}</p>}
+          {/* No second red line here: AddressAutocomplete already prints the
+              full, specific message under the field ("חובה לבחור כתובת מדויקת
+              מתוך הרשימה…"). Two red lines saying the same thing made the field
+              look broken twice over. */}
           {/* Extra address details */}
           {fieldOn('address_details') && (
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 10 }}>
@@ -2153,9 +2178,14 @@ export default function CreateTask() {
                   </div>
                 )
               ) : (
-                <div style={{ background: '#fff7ed', border: '1px solid #fed7aa', borderRadius: 12, padding: '10px 14px', marginBottom: 8, fontSize: 12, color: '#92400e', fontWeight: 600 }}>
+                /* Guidance, not a warning. This was an orange banner with a
+                   frame and a fill, which read as an error on a screen where
+                   nothing had gone wrong yet — the publisher had simply not
+                   finished typing. It is now the same quiet grey line every
+                   other explanation in the form uses, in every category. */
+                <p style={{ color: 'var(--text-3)', marginTop: 2, marginBottom: 8 }}>
                   {scheduleDriven ? t('ct_enter_rate') : t('ct_enter_rate_hours')}
-                </div>
+                </p>
               )}
             </>
           ) : (
@@ -2434,6 +2464,7 @@ export default function CreateTask() {
         <PublishWizardNav
           step={stepIdx}
           total={wizardTotal}
+          done={wizardDone}
           canNext={wizardCanAdvance}
           missing={wizardMissing}
           isLast={stepIdx === wizardTotal - 1}
