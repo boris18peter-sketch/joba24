@@ -13,12 +13,25 @@ import {
 /**
  * AppRatingPrompt — the "rate us in the store" sheet.
  *
- * ── IT ASKS ONCE, AT A HAPPY MOMENT, AND ONLY IF IT HAS NOT BEEN ANSWERED ───
- * The ask is raised by a success flow (publish / apply / completed) through
- * `askForAppRating()`, never on launch. This component owns the rest of the
- * rules: nothing for someone who has already rated, nothing for a month after a
- * "not now", and nothing while another sheet (the worker rating, a celebration)
- * is on screen — it waits for the gate instead of stacking on top.
+ * ── IT WAITS FOR THE SCREEN TO BE EMPTY ────────────────────────────────────
+ * The ask follows a completed task, and completion is a SEQUENCE: the card
+ * turns ✓, the worker-rating sheet opens, the thank-you note follows, and a
+ * loyalty bonus can still arrive seconds later. Opening on top of any of them
+ * was the reported problem — the sheet appeared over a celebration, dimmed it
+ * and cut its animation short.
+ *
+ * So this component never opens on the event itself. It polls until the screen
+ * is genuinely free: nothing holding the popup gate, no other sheet or dialog
+ * in the DOM, the app in the foreground, and at least a few seconds gone by so
+ * the animations have landed. If the screen stays busy it keeps waiting, and
+ * gives up quietly rather than interrupting — the ask returns on the next
+ * successful task.
+ *
+ * ── A "NOT NOW" IS NOT A "NEVER" ───────────────────────────────────────────
+ * Dismissing it only stops the ask for the flow it appeared in: the next
+ * successful task asks again (see appRating.js). Anyone who rated is never
+ * asked again, and the permanent entry in the support chat is the way back for
+ * someone who dismissed it.
  *
  * ── FOUR OR FIVE STARS GO TO THE STORE ─────────────────────────────────────
  * Only a happy answer is sent to the store, which is how the leading apps do it
@@ -27,6 +40,22 @@ import {
  */
 const STARS = [1, 2, 3, 4, 5];
 
+// Long enough for the thank-you note and its exit animation to finish.
+const MIN_DELAY_MS = 4000;
+const POLL_MS = 900;
+const MAX_WAIT_MS = 90000;
+
+/** Anything full-screen still on the page? */
+const OVERLAY_SELECTOR =
+  '.mobile-sheet-overlay, .mobile-modal-center, [role="dialog"], [data-popup-overlay]';
+
+function screenIsBusy() {
+  if (isPopupBlocked('app-rating')) return true;
+  if (typeof document === 'undefined') return false;
+  if (document.visibilityState === 'hidden') return true;
+  return !!document.querySelector(OVERLAY_SELECTOR);
+}
+
 export default function AppRatingPrompt() {
   const { user } = useAuth();
   const { settings } = useJobaSettings();
@@ -34,38 +63,49 @@ export default function AppRatingPrompt() {
   const [open, setOpen] = useState(false);
   const [stars, setStars] = useState(0);
   const openRef = useRef(false);
+  const userRef = useRef(user);
 
   useEffect(() => { openRef.current = open; }, [open]);
+  useEffect(() => { userRef.current = user; }, [user]);
 
   useEffect(() => {
     const timers = [];
+
+    const show = () => {
+      if (openRef.current) return;
+      if (!canAskForRating(userRef.current?.id)) return;
+      setPopupBlock('app-rating', true);
+      setStars(0);
+      setOpen(true);
+    };
+
     const onAsk = () => {
       if (openRef.current) return;
-      if (!canAskForRating(user?.id)) return;
-      // Give whatever just happened (a celebration, the worker rating) time to
-      // finish, and never land on top of another sheet.
-      const attempt = (triesLeft) => {
-        timers.push(setTimeout(() => {
-          if (isPopupBlocked('app-rating')) {
-            if (triesLeft > 0) attempt(triesLeft - 1);
-            return;
-          }
-          setPopupBlock('app-rating', true);
-          setStars(0);
-          setOpen(true);
-        }, 1600));
+      if (!canAskForRating(userRef.current?.id)) return;
+      const started = Date.now();
+      // Wait for the sequence, then keep checking until the screen is clear.
+      const tick = () => {
+        if (openRef.current) return;
+        if (!canAskForRating(userRef.current?.id)) return;
+        if (!screenIsBusy()) {
+          show();
+          return;
+        }
+        if (Date.now() - started < MAX_WAIT_MS) timers.push(setTimeout(tick, POLL_MS));
       };
-      attempt(2);
+      timers.push(setTimeout(tick, MIN_DELAY_MS));
     };
+
     window.addEventListener(APP_RATING_EVENT, onAsk);
     return () => {
       window.removeEventListener(APP_RATING_EVENT, onAsk);
       timers.forEach(clearTimeout);
     };
-  }, [user?.id]);
+  }, []);
 
   const close = () => {
     setPopupBlock('app-rating', false);
+    // This session only: the next successful task may ask again.
     markRatingAsked();
     setOpen(false);
     setStars(0);

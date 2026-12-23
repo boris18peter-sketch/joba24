@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { useLanguage } from '@/lib/LanguageContext';
 import { getCurrentBrandId } from '@/lib/brand/currentBrand';
 import SupportHeader from '@/components/support/SupportHeader';
+import SupportRatingCard from '@/components/support/SupportRatingCard';
 import SupportMessageBubble from '@/components/support/SupportMessageBubble';
 // ── THE SAME COMPOSER AS EVERY OTHER CONVERSATION ────────────────────────────
 // Support used to draw its own field and buttons, so it looked like a different
@@ -223,6 +224,9 @@ export default function SupportChat() {
       }}
     >
       <SupportHeader />
+
+      {/* The permanent rating offer — hidden for anyone who already rated */}
+      <SupportRatingCard />
 
       <div
         ref={scrollRef}

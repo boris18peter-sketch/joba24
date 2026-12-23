@@ -5,6 +5,7 @@ import { PartyPopper, Check, ChevronLeft } from 'lucide-react';
 import PopupClose from '@/components/ui/PopupClose';
 import { useLanguage } from '@/lib/LanguageContext';
 import { setPopupBlock } from '@/lib/popupGate';
+import { askForAppRating } from '@/lib/appRating';
 
 /**
  * TaskCompletedCongratsPopup — the warm closing note of the completion flow.
@@ -49,7 +50,16 @@ export default function TaskCompletedCongratsPopup({ task, role, onClose }) {
   // a bonus is up. Released on unmount, so nothing can be left holding it.
   useEffect(() => {
     setPopupBlock('congrats', true);
-    return () => setPopupBlock('congrats', false);
+    return () => {
+      setPopupBlock('congrats', false);
+      // ── THE LAST MOMENT OF THE COMPLETION SEQUENCE ────────────────────────
+      // A successful job ends here, for BOTH sides: the ✓ on the card, the
+      // worker-rating sheet, and then this thank-you note. Only now may the
+      // store rating be offered — and the prompt itself keeps waiting until the
+      // screen is completely clear, so it can never land on a popup that
+      // follows (a loyalty bonus, a new applicant) or cut an animation short.
+      askForAppRating('completion');
+    };
   }, []);
 
   const isWorker = role === 'worker';

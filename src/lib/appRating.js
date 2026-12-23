@@ -5,10 +5,15 @@ import { openExternalBrowser } from '@/lib/nativeEnv';
  * appRating — the store rating ask, and the rule for when it may appear.
  *
  * ── WHEN IT MAY APPEAR ─────────────────────────────────────────────────────
- * Only after a real success (a task published, an application sent, a job
- * completed) and only if this person has NOT already rated the app. A "not
- * now" is respected too: the ask steps aside for a month rather than returning
- * on the next success a minute later.
+ * Only after a task SUCCEEDED — never on publishing one, and never on applying.
+ * The ask is raised once the whole completion sequence is over (see
+ * TaskCompletedCongratsPopup), for the publisher and the worker alike.
+ *
+ * It is offered to someone who has not rated the app yet, and a "not now" is
+ * respected only briefly (ASK_DEBOUNCE_MS, just enough to stop a double ask in
+ * the same flow) — so the NEXT successful task asks again, instead of the offer
+ * being locked away for a month. Anyone who rated never sees it again; the only
+ * way back is the permanent entry in the support chat (SupportRatingCard).
  *
  * ── HOW IT RATES ───────────────────────────────────────────────────────────
  * The official store flow. If the native build exposes the OS review dialog
@@ -20,8 +25,11 @@ import { openExternalBrowser } from '@/lib/nativeEnv';
  */
 
 const RATED_PREFIX = 'joba24_app_rated_';
-const ASKED_KEY = 'joba24_app_rating_asked_at';
-const COOLDOWN_DAYS = 30;
+const ASKED_KEY = 'joba24_app_rating_asked_at'; // timestamp of the last ask
+// Only a de-duplication window, NOT a cooldown: it stops the same completion
+// from asking twice (a remount, a double event) and nothing more. The next
+// successful task is free to ask again.
+const ASK_DEBOUNCE_MS = 60000;
 
 // The App Store id from index.html's Smart App Banner. Only used when the admin
 // has not set a store URL in the dashboard.
@@ -50,19 +58,20 @@ export function markAppRated(userId) {
   }
 }
 
-function recentlyAsked() {
+function askedMomentsAgo() {
   try {
-    const at = Number(localStorage.getItem(ASKED_KEY) || 0);
+    const at = Number(sessionStorage.getItem(ASKED_KEY) || 0);
     if (!at) return false;
-    return Date.now() - at < COOLDOWN_DAYS * 24 * 60 * 60 * 1000;
+    return Date.now() - at < ASK_DEBOUNCE_MS;
   } catch {
     return false;
   }
 }
 
+/** Records that the ask was shown (and answered with "not now" or a rating). */
 export function markRatingAsked() {
   try {
-    localStorage.setItem(ASKED_KEY, String(Date.now()));
+    sessionStorage.setItem(ASKED_KEY, String(Date.now()));
   } catch {
     /* not fatal */
   }
@@ -70,12 +79,12 @@ export function markRatingAsked() {
 
 /** May the ask appear for this person right now? */
 export function canAskForRating(userId) {
-  return !hasRatedApp(userId) && !recentlyAsked();
+  return !hasRatedApp(userId) && !askedMomentsAgo();
 }
 
 /**
  * Ask for a rating. Safe to call from anywhere: the prompt itself decides
- * whether this person should see it, and holds off while another popup is up.
+ * whether this person should see it, and holds off until the screen is clear.
  */
 export function askForAppRating(reason) {
   try {

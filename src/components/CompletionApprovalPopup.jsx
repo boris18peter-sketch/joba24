@@ -8,7 +8,6 @@ import { useLanguage } from '@/lib/LanguageContext';
 import MediaLightbox from '@/components/MediaLightbox';
 import StatusConfirmSheet from '@/components/StatusConfirmSheet';
 import { dispatchTaskTransition } from '@/lib/taskTransition';
-import { askForAppRating } from '@/lib/appRating';
 
 /**
  * CompletionApprovalPopup — the worker marked MY task as done, so the approval
@@ -123,9 +122,6 @@ export default function CompletionApprovalPopup({ task, onClose }) {
       queryClient.invalidateQueries({ queryKey: ['myPublishedTasks'] });
       queryClient.invalidateQueries({ queryKey: ['activeClientTask'] });
       toast.success(t('completion_approved_toast') || 'המשימה הושלמה — תודה!');
-      // The job is done and confirmed: the strongest moment to ask for a store
-      // rating. It waits for the worker-rating sheet below to close first.
-      askForAppRating('completion');
       // Same hand-off the active task card makes: the rating sheet follows
       // completion, so the publisher rates the worker while it is still fresh.
       window.dispatchEvent(new CustomEvent('show_rating_modal', {
