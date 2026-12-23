@@ -49,6 +49,8 @@ export function invalidateTaskCaches(queryClient, { taskId, meId, includeCredits
     queryClient.invalidateQueries({ queryKey: ['myApplicationsFeed', meId] });
     queryClient.invalidateQueries({ queryKey: ['myCompletedWorkerTasks', meId] });
     queryClient.invalidateQueries({ queryKey: ['appliedTasksData', meId] });
+    // The profile's counted totals — publishing or completing a task changes them.
+    queryClient.invalidateQueries({ queryKey: ['myProfileCounts', meId] });
     // Active-task banners (feed + inside the task sheet) — read the same caches
     queryClient.invalidateQueries({ queryKey: ['activeWorkerTask', meId] });
     queryClient.invalidateQueries({ queryKey: ['activeClientTask', meId] });

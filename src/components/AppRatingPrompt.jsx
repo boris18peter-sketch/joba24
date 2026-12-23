@@ -7,7 +7,7 @@ import { useJobaSettings } from '@/hooks/useJobaSettings';
 import { useLanguage } from '@/lib/LanguageContext';
 import { setPopupBlock, isPopupBlocked } from '@/lib/popupGate';
 import {
-  APP_RATING_EVENT, canAskForRating, markAppRated, markRatingAsked, openStoreReview,
+  APP_RATING_EVENT, canAskForRating, confirmAppRated, markRatingAsked, openStoreReview,
 } from '@/lib/appRating';
 
 /**
@@ -33,10 +33,11 @@ import {
  * asked again, and the permanent entry in the support chat is the way back for
  * someone who dismissed it.
  *
- * ── FOUR OR FIVE STARS GO TO THE STORE ─────────────────────────────────────
- * Only a happy answer is sent to the store, which is how the leading apps do it
- * and what keeps a bad moment out of the public listing. A lower answer is met
- * with a route to support instead, so the complaint has somewhere to go.
+ * ── TAPPING "RATE" IS NOT A RATING ─────────────────────────────────────────
+ * The stores never report whether a rating was actually left, so the sheet asks
+ * on the way back ("did you rate?") and only a "yes" marks the account as
+ * rated. Someone who opened the store and changed their mind keeps seeing the
+ * offer — here and in the support chat — instead of being written off as rated.
  */
 const STARS = [1, 2, 3, 4, 5];
 
@@ -62,6 +63,8 @@ export default function AppRatingPrompt() {
   const { t, isRTL } = useLanguage();
   const [open, setOpen] = useState(false);
   const [stars, setStars] = useState(0);
+  // 'ask' → the stars. 'confirm' → "did you rate?", after the store was opened.
+  const [step, setStep] = useState('ask');
   const openRef = useRef(false);
   const userRef = useRef(user);
 
@@ -76,6 +79,7 @@ export default function AppRatingPrompt() {
       if (!canAskForRating(userRef.current?.id)) return;
       setPopupBlock('app-rating', true);
       setStars(0);
+      setStep('ask');
       setOpen(true);
     };
 
@@ -109,22 +113,27 @@ export default function AppRatingPrompt() {
     markRatingAsked();
     setOpen(false);
     setStars(0);
+    setStep('ask');
   };
 
-  const rate = async () => {
-    // Marked BEFORE the store opens: the promise has been kept even if the
-    // store does not come up, and the ask must never repeat for this person.
-    markAppRated(user?.id);
-    close();
+  // Opening the store never marks the account as rated — the confirm step does.
+  const openStore = async () => {
+    setStep('confirm');
     await openStoreReview({
       appStoreUrl: settings?.app_store_url,
       playStoreUrl: settings?.google_play_url,
     });
   };
 
+  const confirmed = () => {
+    confirmAppRated(user?.id);
+    close();
+  };
+
   if (!open) return null;
 
   const happy = stars >= 4;
+  const asking = step === 'ask';
 
   return createPortal(
     <div
@@ -166,81 +175,115 @@ export default function AppRatingPrompt() {
         </div>
 
         <div style={{ fontSize: 21, fontWeight: 900, color: 'var(--text-1)', letterSpacing: -0.4, marginTop: 2 }}>
-          {t('rate_app_title', 'נהנים מ-Joba24?')}
+          {asking
+            ? t('rate_app_title', 'נהנים מ-Joba24?')
+            : t('rate_app_confirm_title', 'דירגת אותנו?')}
         </div>
         <div style={{ fontSize: 14, color: 'var(--text-2)', lineHeight: 1.5, marginTop: 6 }}>
-          {t('rate_app_sub', 'דירוג קצר עוזר לעוד אנשים למצוא עזרה בקלות. זה לוקח שנייה.')}
+          {asking
+            ? t('rate_app_sub', 'דירוג קצר עוזר לעוד אנשים למצוא עזרה בקלות. זה לוקח שנייה.')
+            : t('rate_app_confirm_sub', 'אם דירגת — תודה, זה עוזר לנו מאוד. אם עוד לא, אפשר לחזור לחנות בכל רגע.')}
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'center', gap: 8, margin: '16px 0 6px' }} dir="ltr">
-          {STARS.map((n) => (
+        {asking ? (
+          <>
+            <div style={{ display: 'flex', justifyContent: 'center', gap: 8, margin: '16px 0 6px' }} dir="ltr">
+              {STARS.map((n) => (
+                <button
+                  key={n}
+                  onClick={() => setStars(n)}
+                  aria-label={`${n}`}
+                  style={{
+                    background: 'none', border: 'none', padding: 2, cursor: 'pointer',
+                    minHeight: 'unset', minWidth: 'unset', lineHeight: 0,
+                  }}
+                >
+                  <Star
+                    size={34}
+                    strokeWidth={1.6}
+                    fill={n <= stars ? 'var(--brand-accent)' : 'transparent'}
+                    color={n <= stars ? 'var(--brand-accent)' : 'var(--border-2)'}
+                  />
+                </button>
+              ))}
+            </div>
+
+            {stars > 0 && !happy && (
+              <div style={{ fontSize: 13, color: 'var(--text-2)', lineHeight: 1.5, marginBottom: 10 }}>
+                {t('rate_app_thanks', 'תודה על הכנות.')}{' '}
+                <Link to="/support" onClick={close} style={{ color: 'var(--brand-primary)', fontWeight: 800 }}>
+                  {t('rate_app_feedback', 'ספרו לנו מה לשפר')}
+                </Link>
+              </div>
+            )}
+
+            {happy ? (
+              <button
+                onClick={openStore}
+                style={{
+                  width: '100%', height: 50, marginTop: 8,
+                  borderRadius: 15, border: 'none', cursor: 'pointer',
+                  background: 'linear-gradient(135deg, var(--brand-primary), var(--brand-primary-dark))',
+                  color: '#ffffff', fontSize: 16.5, fontWeight: 900,
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+                  boxShadow: '0 8px 24px rgba(26,111,212,0.28)',
+                }}
+              >
+                {t('rate_app_cta', 'דרגו אותנו בחנות')}
+              </button>
+            ) : (
+              <button
+                onClick={close}
+                style={{
+                  width: '100%', height: 50, marginTop: 8,
+                  borderRadius: 15, border: '1.5px solid var(--border-1)', cursor: 'pointer',
+                  background: 'var(--surface-2)', color: 'var(--text-1)',
+                  fontSize: 16, fontWeight: 800,
+                }}
+              >
+                {t('rate_app_later', 'לא עכשיו')}
+              </button>
+            )}
+
+            {happy && (
+              <button
+                onClick={close}
+                style={{
+                  width: '100%', marginTop: 8, padding: '10px 0',
+                  background: 'none', border: 'none', cursor: 'pointer',
+                  color: 'var(--text-3)', fontSize: 14, fontWeight: 700,
+                }}
+              >
+                {t('rate_app_later', 'לא עכשיו')}
+              </button>
+            )}
+          </>
+        ) : (
+          <>
             <button
-              key={n}
-              onClick={() => setStars(n)}
-              aria-label={`${n}`}
+              onClick={confirmed}
               style={{
-                background: 'none', border: 'none', padding: 2, cursor: 'pointer',
-                minHeight: 'unset', minWidth: 'unset', lineHeight: 0,
+                width: '100%', height: 50, marginTop: 16,
+                borderRadius: 15, border: 'none', cursor: 'pointer',
+                background: 'linear-gradient(135deg, var(--brand-primary), var(--brand-primary-dark))',
+                color: '#ffffff', fontSize: 16.5, fontWeight: 900,
+                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+                boxShadow: '0 8px 24px rgba(26,111,212,0.28)',
               }}
             >
-              <Star
-                size={34}
-                strokeWidth={1.6}
-                fill={n <= stars ? 'var(--brand-accent)' : 'transparent'}
-                color={n <= stars ? 'var(--brand-accent)' : 'var(--border-2)'}
-              />
+              {t('rate_app_confirm_yes', 'כן, דירגתי')}
             </button>
-          ))}
-        </div>
-
-        {stars > 0 && !happy && (
-          <div style={{ fontSize: 13, color: 'var(--text-2)', lineHeight: 1.5, marginBottom: 10 }}>
-            {t('rate_app_thanks', 'תודה על הכנות.')}{' '}
-            <Link to="/support" onClick={close} style={{ color: 'var(--brand-primary)', fontWeight: 800 }}>
-              {t('rate_app_feedback', 'ספרו לנו מה לשפר')}
-            </Link>
-          </div>
-        )}
-
-        {happy ? (
-          <button
-            onClick={rate}
-            style={{
-              width: '100%', height: 50, marginTop: 8,
-              borderRadius: 15, border: 'none', cursor: 'pointer',
-              background: 'linear-gradient(135deg, var(--brand-primary), var(--brand-primary-dark))',
-              color: '#ffffff', fontSize: 16.5, fontWeight: 900,
-              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-              boxShadow: '0 8px 24px rgba(26,111,212,0.28)',
-            }}
-          >
-            {t('rate_app_cta', 'דרגו אותנו בחנות')}
-          </button>
-        ) : (
-          <button
-            onClick={close}
-            style={{
-              width: '100%', height: 50, marginTop: 8,
-              borderRadius: 15, border: '1.5px solid var(--border-1)', cursor: 'pointer',
-              background: 'var(--surface-2)', color: 'var(--text-1)',
-              fontSize: 16, fontWeight: 800,
-            }}
-          >
-            {t('rate_app_later', 'לא עכשיו')}
-          </button>
-        )}
-
-        {happy && (
-          <button
-            onClick={close}
-            style={{
-              width: '100%', marginTop: 8, padding: '10px 0',
-              background: 'none', border: 'none', cursor: 'pointer',
-              color: 'var(--text-3)', fontSize: 14, fontWeight: 700,
-            }}
-          >
-            {t('rate_app_later', 'לא עכשיו')}
-          </button>
+            <button
+              onClick={close}
+              style={{
+                width: '100%', marginTop: 8, padding: '10px 0',
+                background: 'none', border: 'none', cursor: 'pointer',
+                color: 'var(--text-3)', fontSize: 14, fontWeight: 700,
+              }}
+            >
+              {t('rate_app_confirm_no', 'עוד לא')}
+            </button>
+          </>
         )}
       </div>
     </div>,

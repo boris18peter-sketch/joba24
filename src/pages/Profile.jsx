@@ -156,14 +156,20 @@ export default function Profile() {
     [allPostedTasks, isPlatformBrand, currentBrandId],
   );
 
-  // ── THE PUBLISHED COUNT IS COUNTED, NOT MEASURED FROM A LIST ───────────────
-  // The list above is a 50-record window, so "tasks posted" silently stopped at
-  // 50 while the public profile — whose list was even shorter — showed its own
-  // number. Neither was the real total. This is the count itself, and it is the
-  // same figure the public profile reads from the server.
-  const { data: postedTotal = 0 } = useQuery({
-    queryKey: ['myPostedCount', me?.id],
-    queryFn: () => base44.entities.Task.count({ client_id: me.id }),
+  // ── THE PROFILE'S NUMBERS ARE COUNTED ON THE SERVER, NEVER TAKEN FROM A LIST ─
+  // The lists above are 50-record windows, so "tasks posted" silently stopped at
+  // 50 for anyone past it (and that capped figure was what the profile showed on
+  // every visit). Both totals now come from one server call that counts them —
+  // every task this account published, and every task it completed as a worker,
+  // the same definition the public profile uses. It cannot fall back to a list
+  // length, so a wrong number can never appear first and correct itself later.
+  const { data: counts } = useQuery({
+    queryKey: ['myProfileCounts', me?.id],
+    queryFn: async () => {
+      const res = await base44.functions.invoke('getProfileCounts', {});
+      const d = res.data || {};
+      return { posted: Number(d.posted) || 0, completed: Number(d.completed) || 0 };
+    },
     enabled: !!me?.id,
     staleTime: 60000,
     refetchOnWindowFocus: false,
@@ -181,8 +187,10 @@ export default function Profile() {
     );
   }
 
-  const completedCount = me?.tasks_completed || workerTasks.length;
-  const postedCount = postedTotal || postedTasks.length;
+  // Null until the real totals arrive: the pill simply does not draw that cube
+  // yet, instead of showing a capped list length and then swapping it.
+  const completedCount = counts ? counts.completed : null;
+  const postedCount = counts ? counts.posted : null;
   const reviewsAvg = reviews.length > 0 ? reviews.reduce((s, r) => s + r.rating, 0) / reviews.length : 0;
   const rating = (me?.rating && me.rating > 0) ? me.rating : reviewsAvg;
   const avgRating = rating > 0 ? rating.toFixed(1) : '—';
@@ -318,7 +326,7 @@ export default function Profile() {
           <MenuRow icon={Briefcase} label={t('worker_profile')} sub={t('profession_certs_cities') || 'מקצוע, תעודות, ערים'} to="/worker-profile" />
           <MenuRow icon={CreditCard} label={t('credit_movement')} sub={t('balance_payments_history') || 'יתרה, תשלומים, היסטוריה'} to="/wallet" />
           <MenuRow icon={BarChart3} label={t('earnings_dashboard') || 'דשבורד רווחים'} sub={t('earnings_summary_sub') || 'הכנסות לפי תקופות'} to="/earnings" />
-          <MenuRow icon={Clock} label={t('pr_history_reviews')} sub={t('pr_history_count', { n: completedCount + postedCount, m: reviews.length })} onClick={() => setShowUnifiedHistory(true)} />
+          <MenuRow icon={Clock} label={t('pr_history_reviews')} sub={t('pr_history_count', { n: (completedCount || 0) + (postedCount || 0), m: reviews.length })} onClick={() => setShowUnifiedHistory(true)} />
           <MenuRow icon={LogOut} label={t('logout')} danger onClick={() => logout()} />
           <MenuRow icon={Trash2} label={t('delete_account')} danger onClick={() => setShowDeleteConfirm(true)} last />
         </div>
@@ -335,7 +343,7 @@ export default function Profile() {
         rating={rating}
         scope={scope}
         onTaskClick={openTaskSheet}
-        showRoleTabs={completedCount > 0 && postedCount > 0}
+        showRoleTabs={(completedCount || 0) > 0 && (postedCount || 0) > 0}
       />
 
       {/* Delete Confirm Sheet */}

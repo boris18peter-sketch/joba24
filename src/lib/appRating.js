@@ -77,6 +77,53 @@ export function markRatingAsked() {
   }
 }
 
+/**
+ * ── OPENING THE STORE IS NOT A RATING ──────────────────────────────────────
+ * Neither Apple nor Google tells an app whether the person actually rated, so
+ * "they tapped the button" was the only signal this app had — and it marked
+ * them as rated for ever, even if they closed the store without rating. That is
+ * the desync: the popup and the support entry both disappeared for someone who
+ * never rated.
+ *
+ * The store visit is now recorded as PENDING, and "rated" is only written when
+ * the person confirms it. Until then the ask stays available.
+ */
+const PENDING_KEY = 'joba24_app_rating_pending_at';
+const PENDING_WINDOW_MS = 30 * 60 * 1000;
+
+export function markStoreOpened() {
+  try {
+    sessionStorage.setItem(PENDING_KEY, String(Date.now()));
+  } catch {
+    /* not fatal */
+  }
+}
+
+export function hasPendingRatingConfirm() {
+  try {
+    const at = Number(sessionStorage.getItem(PENDING_KEY) || 0);
+    if (!at) return false;
+    return Date.now() - at < PENDING_WINDOW_MS;
+  } catch {
+    return false;
+  }
+}
+
+export function clearRatingConfirm() {
+  try {
+    sessionStorage.removeItem(PENDING_KEY);
+  } catch {
+    /* not fatal */
+  }
+}
+
+/** The ONLY way "rated" is set: the person confirmed it. */
+export function confirmAppRated(userId) {
+  markAppRated(userId);
+  clearRatingConfirm();
+  markRatingAsked();
+}
+
 /** May the ask appear for this person right now? */
 export function canAskForRating(userId) {
   return !hasRatedApp(userId) && !askedMomentsAgo();
@@ -123,6 +170,7 @@ export async function openStoreReview({ appStoreUrl, playStoreUrl } = {}) {
   if (native?.request) {
     try {
       await native.request();
+      markStoreOpened();
       return true;
     } catch {
       /* fall through to the store page */
@@ -134,6 +182,8 @@ export async function openStoreReview({ appStoreUrl, playStoreUrl } = {}) {
 
   try {
     await openExternalBrowser(url);
+    // Pending, not done: we only learn whether a rating happened by asking.
+    markStoreOpened();
     return true;
   } catch {
     return false;

@@ -125,10 +125,11 @@ Deno.serve(async (req) => {
       base44.asServiceRole.entities.Task.count({ worker_id: userId, status: 'COMPLETED' }),
       base44.asServiceRole.entities.Task.count({ client_id: userId }),
     ]);
-    // Same rule as the rating: the stored counter is the figure every screen
-    // shows, so it is never replaced by a live count that only this endpoint
-    // can compute.
-    const computedTasksCompleted = targetUser.tasks_completed || completedAsWorker || 0;
+    // The COUNTED figure leads now. The stored counter is denormalized and can
+    // drift (a recount, a wiped field), and the owner's own profile shows the
+    // count — so the two profiles must not be allowed to disagree. The stored
+    // value is only a fallback for a record the count could not answer.
+    const computedTasksCompleted = completedAsWorker || targetUser.tasks_completed || 0;
     const computedTasksPosted = postedTotal || 0;
 
     return Response.json({
