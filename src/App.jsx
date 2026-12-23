@@ -21,6 +21,7 @@ import AdminRoute from '@/components/AdminRoute';
 import { TaskSheetProvider } from '@/lib/TaskSheetContext';
 import AppErrorBoundary from '@/components/AppErrorBoundary';
 import GlobalPopups from '@/components/GlobalPopups';
+import AppRatingPrompt from '@/components/AppRatingPrompt';
 import TaskDetailSheet from '@/components/TaskDetailSheet';
 import DeepLinkHandler from '@/components/DeepLinkHandler';
 import NativeTaskLink from '@/components/NativeTaskLink';
@@ -300,6 +301,8 @@ const AuthenticatedApp = () => {
   return (
     <div style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden' }}>
       <GlobalPopups />
+      {/* The store rating ask — raised by a success flow, never on launch */}
+      <AppRatingPrompt />
       <AnimatePresence custom={slideDir} initial={false}>
         <motion.div
           key={animKey}

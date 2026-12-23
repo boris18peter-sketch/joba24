@@ -94,6 +94,7 @@ const BuyCreditsModal = lazy(() => import('@/components/BuyCreditsModal'));
 
 import { chatThreadKey } from '@/lib/chatThread';
 import { invalidateTaskCaches } from '@/lib/taskSync';
+import { askForAppRating } from '@/lib/appRating';
 
 // Labels are context-aware: isOwner sees employer language, worker sees worker language
 const getStatusLabel = (status, isOwner, t) => {
@@ -626,6 +627,8 @@ export default function TaskDetail(props) {
       // publisher's approval arrives as a push notification, which only the
       // installed app can deliver. First application only.
       raiseAppOffer('apply');
+      // A sent application is a real success — offer the store rating here.
+      askForAppRating('apply');
     } catch (err) {
       // The reason comes from the answer itself — a 403 is not one single thing
       // (short balance, an unapproved account, an unverified worker), so it is

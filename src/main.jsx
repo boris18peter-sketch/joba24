@@ -6,7 +6,7 @@ import { reloadFresh } from '@/lib/reloadFresh'
 import { bootMark } from '@/lib/bootTrace'
 import { installDesktopScale } from '@/lib/desktopScale'
 import { hideNativeSplash } from '@/lib/hideNativeSplash'
-import { ensureFreshBuild } from '@/lib/ensureFreshBuild'
+import { ensureFreshBuild, applyPendingBuildRefresh } from '@/lib/ensureFreshBuild'
 import { captureCampaign } from '@/lib/analytics/campaign'
 import { captureTaskLinkFromUrl } from '@/lib/pendingTask'
 
@@ -168,6 +168,14 @@ captureCampaign();
 // a cold open could be treated as "no task here". Captured at boot, the id is
 // already there for every gate and for the sheet.
 captureTaskLinkFromUrl();
+
+// ── A NEWER BUILD IS APPLIED HERE, NOT LATER ────────────────────────────────
+// If the previous launch noticed a newer build, the app is moved onto it NOW —
+// before React renders, while the native splash is still on screen. This is what
+// replaced the reload that used to fire ~2.5s AFTER the visitor was already
+// inside the app (see src/lib/ensureFreshBuild.js): the newer build still
+// arrives, it just never interrupts anyone.
+applyPendingBuildRefresh();
 
 console.log('[Joba24] App: React mounting...');
 ReactDOM.createRoot(document.getElementById('root')).render(

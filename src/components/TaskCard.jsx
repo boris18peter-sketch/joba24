@@ -37,6 +37,7 @@ import { useTaskTranslation } from '@/hooks/useTaskTranslation';
 import { creditsShortfall } from '@/lib/jobaBalance';
 import { invalidateTaskCaches } from '@/lib/taskSync';
 import { formatDistance } from '@/lib/distance';
+import { askForAppRating } from '@/lib/appRating';
 
 
 function normalizeDate(d) {
@@ -284,6 +285,8 @@ function TaskCard({ task, myApp, currentUserId, workerName, badges, viewOnly, is
       // publisher's approval arrives as a push notification, which only the
       // installed app can deliver. First application only.
       raiseAppOffer('apply');
+      // A sent application is a real success — offer the store rating here.
+      askForAppRating('apply');
       setTimeout(() => setShowApplyModal(false), 120);
     } catch (err) {
       const errData = err?.response?.data || err?.data || null;

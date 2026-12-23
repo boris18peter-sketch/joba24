@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
-import { X, Home, Map, Plus, User, Users, Trophy, Target, MessageCircle, Bell, ShieldCheck, TrendingUp, CalendarDays, Activity } from 'lucide-react';
+import { X, Home, Map, Plus, User, Users, Trophy, Target, MessageCircle, Bell, ShieldCheck, TrendingUp, CalendarDays, Activity, FlaskConical } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
@@ -179,6 +179,21 @@ export default function SideMenu({ open, onClose }) {
             }}>
               <Activity size={18} />
               Live Activity test
+            </Link>
+            {/* The QA simulator — admin only, exactly like /admin above: the
+                route is wrapped in AdminRoute, so this entry can never be a way
+                in for anyone else. */}
+            <Link to="/simulator" onClick={onClose}
+            style={{
+              display: 'flex', alignItems: 'center', gap: 14, padding: '13px 20px',
+              background: location.pathname === '/simulator' ? 'rgba(251,191,36,0.15)' : 'transparent',
+              color: '#fbbf24',
+              fontWeight: 700, fontSize: 15, textDecoration: 'none',
+              borderLeft: location.pathname === '/simulator' ? '3px solid #fbbf24' : '3px solid transparent',
+              opacity: 0.85
+            }}>
+              <FlaskConical size={18} />
+              {t('nav_simulator', 'סימולטור')}
             </Link>
             <div onClick={onClose}>
               <NewUserSimulator />

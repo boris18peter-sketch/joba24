@@ -2,39 +2,77 @@ import { reloadFresh } from '@/lib/reloadFresh';
 import { bootMark } from '@/lib/bootTrace';
 
 /**
- * ensureFreshBuild — a NATIVE app must never keep running an old build.
+ * ensureFreshBuild — a NATIVE app must never keep running an old build…
+ * without ever reloading the app the visitor is already using.
  *
- * ── WHY THIS EXISTS ────────────────────────────────────────────────────────
- * On Android the WebView caches `index.html` aggressively. Capacitor loads the
- * LIVE site (see capacitor.config.json → server.url), so after a deploy the
- * cached index.html still points at a hashed bundle that is no longer current —
- * and the app keeps executing the OLD code, launch after launch, with no sign
- * that anything is wrong. That is a real report from the field: a user saw an
- * empty feed on Android until he deleted the app and installed it again.
- * Reinstalling worked because it cleared the cache, not because anything in the
- * app changed.
+ * ── WHAT IT USED TO DO (AND WHY IT WAS THE "SECOND LOAD") ───────────────────
+ * This check runs a couple of seconds after launch, and it used to call
+ * reloadFresh() the moment it found a different entry chunk on the server. On
+ * iOS the WebView loads the LIVE site (capacitor.config.json → server.url), so
+ * the served index.html can name a newer bundle than the one already running —
+ * and the app reloaded itself 2.5 seconds AFTER the visitor was already inside
+ * it. That is a second full boot out of nowhere: the splash, the skeleton and
+ * the loading screen again, as if the app had just been opened a second time.
+ * index.html's own guard had already been taught this exact lesson
+ * ("DO NOT RELOAD A WORKING APP"); this file had not.
  *
- * index.html already carries a guard for this, but it deliberately reloads ONLY
- * when the app is visibly STUCK (the skeleton is still on screen) — a rule added
- * because reloading a *working* app mid-onboarding threw people back to the
- * start of the flow. That rule leaves exactly this case uncovered: an old build
- * that runs fine, just wrongly.
+ * ── WHAT IT DOES NOW ───────────────────────────────────────────────────────
+ * A newer build is DETECTED here and APPLIED on the next launch, at boot,
+ * before React renders — while the native splash is still on screen. The
+ * visitor never sees a reload happen; they simply start on the current build.
  *
- * ── WHY A RELOAD IS SAFE HERE ──────────────────────────────────────────────
- * This runs ONCE per app launch, seconds after the first paint, on native only.
- * The visitor has not started anything yet, and the check is marked in
- * sessionStorage before it does any work, so a reload can never loop — the
- * reloaded launch sees the marker and stays put. On the web it does nothing at
- * all: a browser tab picks up a new deploy on its next navigation anyway.
+ *   launch N   : the app runs, notices a newer build, writes a marker.
+ *   launch N+1 : main.jsx applies the marker at boot → the current build is
+ *                fetched with a cache-buster, during the splash.
  *
- * The comparison is the Vite entry chunk, whose name changes on every publish,
- * so "different" means "a newer build exists" and nothing else.
+ * ── AND IT CANNOT LOOP ─────────────────────────────────────────────────────
+ * The marker stores WHICH build was served. If a launch comes up already on
+ * that build, the marker is simply dropped — so even a comparison that could
+ * never agree (a rewritten script src, a proxy that rewrites the HTML) costs at
+ * most one boot-time refresh, once, instead of a reload on every launch.
  */
-const CHECKED_KEY = 'joba24_build_checked';
 
+const CHECKED_KEY = 'joba24_build_checked';
+const PENDING_KEY = 'joba24_build_pending';
+const REFRESHED_KEY = 'joba24_build_refreshed_to';
+
+/** The chunk's own file name — the only part that changes between builds. */
+function chunkName(src) {
+  if (!src) return '';
+  try {
+    const path = new URL(src, window.location.href).pathname;
+    return path.split('/').pop() || '';
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * The APP'S OWN entry chunk — Vite's hashed bundle.
+ *
+ * Taking whichever module script came first in the document made this
+ * comparison disagree on every single launch: a platform-injected runtime
+ * script can sit ahead of the app's entry in <head>, so the live page named one
+ * file while the served HTML named the bundle. The app then believed it was
+ * stale on every boot, which is what made the extra load repeat.
+ */
+function entryChunk(srcs) {
+  const list = (srcs || []).filter(Boolean);
+  const entry = list.find((s) => /\/assets\/[^/]*index[^/]*\.js/i.test(s)) || list[list.length - 1] || '';
+  return chunkName(entry);
+}
+
+function runningChunk() {
+  return entryChunk(
+    Array.from(document.querySelectorAll('script[type="module"][src]')).map((el) => el.getAttribute('src') || '')
+  );
+}
+
+/**
+ * Runs once per launch, a couple of seconds in. Detects only — never reloads.
+ */
 export function ensureFreshBuild() {
-  // Native only. A web visitor is never interrupted for a deploy they will pick
-  // up naturally on their next visit.
+  // Native only. A web visitor picks a new deploy up on their next navigation.
   if (!window.Capacitor?.isNativePlatform?.()) return;
 
   // Once per launch, marked BEFORE the work so a failure can never loop.
@@ -47,24 +85,81 @@ export function ensureFreshBuild() {
     return;
   }
 
-  const running = document.querySelector('script[type="module"][src]')?.getAttribute('src') || '';
+  const running = runningChunk();
   if (!running) return;
 
   fetch('/index.html?cb=' + Date.now(), { cache: 'no-store' })
     .then((r) => r.text())
     .then((html) => {
-      const match = html.match(/<script\b[^>]*\btype="module"[^>]*\bsrc="([^"]+)"/);
-      const served = match ? match[1] : '';
+      const served = entryChunk(
+        Array.from(html.matchAll(/<script\b[^>]*\btype="module"[^>]*\bsrc="([^"]+)"/g)).map((m) => m[1])
+      );
       if (!served || served === running) {
         bootMark('build', 'ok', 'current');
         return;
       }
-      bootMark('build', 'stale', 'reloading onto the current build');
-      reloadFresh();
+
+      // We already refreshed onto exactly this build and the running one still
+      // reports differently — the comparison cannot be trusted on this device,
+      // so it stops here instead of refreshing on every single launch.
+      let refreshedTo = '';
+      try {
+        refreshedTo = localStorage.getItem(REFRESHED_KEY) || '';
+      } catch {
+        return;
+      }
+      if (refreshedTo === served) {
+        bootMark('build', 'skip', 'comparison unavailable');
+        return;
+      }
+
+      // A newer build exists. The app is RUNNING — it is never reloaded here.
+      try {
+        localStorage.setItem(PENDING_KEY, served);
+      } catch {
+        /* storage blocked — the app keeps working on its current build */
+      }
+      bootMark('build', 'stale', 'refresh scheduled for next launch');
     })
     .catch(() => {
       // Offline, or the check itself failed. The app keeps working on whatever
       // build it has; this is an update, not a repair.
       bootMark('build', 'skip', 'check unavailable');
     });
+}
+
+/**
+ * Called at boot from main.jsx, BEFORE React renders. If a previous launch found
+ * a newer build, the app is moved onto it now — during the splash, with nothing
+ * on screen to interrupt.
+ */
+export function applyPendingBuildRefresh() {
+  if (!window.Capacitor?.isNativePlatform?.()) return;
+
+  let served = '';
+  try {
+    served = localStorage.getItem(PENDING_KEY) || '';
+  } catch {
+    return;
+  }
+  if (!served) return;
+
+  try {
+    localStorage.removeItem(PENDING_KEY);
+  } catch {
+    /* the refresh below is still worth attempting */
+  }
+
+  const running = runningChunk();
+  // Already on it (or the running script cannot be read): nothing to do.
+  if (!running || served === running) return;
+
+  try {
+    localStorage.setItem(REFRESHED_KEY, served);
+  } catch {
+    /* not fatal — the marker only prevents a repeat */
+  }
+
+  bootMark('build', 'stale', 'applying the newer build at boot');
+  reloadFresh();
 }

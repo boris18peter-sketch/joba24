@@ -57,6 +57,7 @@ import useServiceSync from '@/hooks/useServiceSync';
 import { bestServiceForText } from '@/lib/descriptionCategoryMatch';
 import PublishIssueBanner from '@/components/publish/PublishIssueBanner';
 import PublishPreviewSheet from '@/components/publish/PublishPreviewSheet';
+import { askForAppRating } from '@/lib/appRating';
 
 const DRAFT_KEY = 'joba24_create_task_draft';
 // Which step of the slider the publisher had reached. A visitor who is asked to
@@ -1323,6 +1324,9 @@ export default function CreateTask() {
     );
     trackFunnel('published', { published_task_id: created?.id, category: finalCategory, city: form.city });
     toast.success(t('ct_publish_ok'));
+    // A published task is a real success — the one moment the store rating is
+    // worth offering. The prompt itself decides whether this person sees it.
+    askForAppRating('publish');
     // Published: there is no unfinished draft left to be nudged about.
     clearTaskDraft();
     // …and this person has now used the control the welcome tour explains, so
@@ -1478,6 +1482,7 @@ export default function CreateTask() {
       );
       trackFunnel('published', { published_task_id: created?.id, category: chatFormData.category, city: chatFormData.city });
       toast.success(t('ct_publish_ok'));
+      askForAppRating('publish');
 
       if (created?.id) {
         setSearchingTaskId(created.id);
