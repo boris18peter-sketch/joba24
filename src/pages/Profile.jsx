@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { myPublishedTasksQuery, pendingApplicationsQuery } from '@/lib/queries';
+import { deleteMyAccount } from '@/lib/deleteAccount';
 import {
   LogOut, Briefcase, CreditCard, ChevronLeft, Loader2,
   X, Trash2, Clock, BarChart3, Pencil, FileText, MapPin, ShieldCheck, Link2,
@@ -81,13 +82,19 @@ export default function Profile() {
   const [showUnifiedHistory, setShowUnifiedHistory] = useState(false);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   const handleDeleteAccount = async () => {
     setDeleteLoading(true);
+    setDeleteError('');
     try {
-      await base44.auth.deleteAccount();
-    } catch (e) {
-      try { await base44.auth.updateMe({ account_deleted: true }); } catch {}
+      // Real deletion on the server. It throws if anything did not complete, so
+      // the screen never tells someone their account is gone when it is not.
+      await deleteMyAccount();
+    } catch {
+      setDeleteError(t('adr_delete_failed'));
+      setDeleteLoading(false);
+      return;
     }
     // The app's own logout, so a deleted account lands on the welcome screen
     // with a clean session rather than on the publish form.
@@ -360,6 +367,11 @@ export default function Profile() {
               <div style={{ fontSize: 18, fontWeight: 900, color: 'var(--text-1)', marginBottom: 8 }}>{t('delete_account')}</div>
               <div style={{ fontSize: 13, color: 'var(--text-2)', lineHeight: 1.6 }}>{t('action_permanent')}<br />{t('data_deleted')}</div>
             </div>
+            {deleteError && (
+              <div style={{ background: 'var(--color-danger-bg)', border: '1px solid var(--color-danger-border)', borderRadius: 12, padding: '10px 12px', marginBottom: 10, fontSize: 12, fontWeight: 700, color: 'var(--color-danger)', lineHeight: 1.6 }}>
+                {deleteError}
+              </div>
+            )}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <button onClick={handleDeleteAccount} disabled={deleteLoading}
                 style={{ width: '100%', height: 48, borderRadius: 14, background: deleteLoading ? '#fca5a5' : 'linear-gradient(135deg,var(--color-danger),var(--color-danger))', border: 'none', color: 'var(--brand-btn-primary-text, white)', fontWeight: 900, fontSize: 15, cursor: deleteLoading ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>

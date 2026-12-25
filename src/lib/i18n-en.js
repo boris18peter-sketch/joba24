@@ -929,6 +929,7 @@ export const en = {
     adr_will_be_retained: 'Will be retained (legal obligation):',
     adr_retained_items: 'Encrypted account ID (to prevent duplicates) and transaction data (7 years — legal requirement).',
     adr_delete_btn: 'Delete account',
+    adr_delete_failed: 'The deletion did not complete. Your account still exists — try again, and contact support if it keeps happening.',
     td_proof_title: '📸 Completion proof',
     td_edit: 'Edit',
     td_add: '+ Add',

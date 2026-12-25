@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '@/lib/AuthContext';
-import { base44 } from '@/api/base44Client';
+import { deleteMyAccount } from '@/lib/deleteAccount';
 import { Trash2, AlertTriangle, Loader2, Shield } from 'lucide-react';
 import LoginPromptModal from '@/components/LoginPromptModal';
 import { useLanguage } from '@/lib/LanguageContext';
@@ -13,13 +13,19 @@ export default function AccountDeletionRequest() {
   const [showConfirm, setShowConfirm] = useState(false);
   const [showLogin, setShowLogin] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
   const handleDelete = async () => {
     setLoading(true);
+    setError('');
     try {
-      await base44.auth.deleteAccount();
-    } catch (e) {
-      try { await base44.auth.updateMe({ account_deleted: true }); } catch {}
+      // Real deletion on the server. It throws if anything did not complete, so
+      // the screen never tells someone their account is gone when it is not.
+      await deleteMyAccount();
+    } catch {
+      setError(t('adr_delete_failed'));
+      setLoading(false);
+      return;
     }
     // The app's own logout, so the deleted account lands on the welcome screen
     // with a clean session rather than on the publish form.
@@ -84,6 +90,12 @@ export default function AccountDeletionRequest() {
                   {t('adr_retained_items')}
                 </div>
               </div>
+
+              {error && (
+                <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 12, padding: '10px 12px', marginBottom: 10, fontSize: 12, fontWeight: 700, color: '#b91c1c', lineHeight: 1.6, textAlign: 'right' }}>
+                  {error}
+                </div>
+              )}
 
               <div style={{ display: 'flex', gap: 8 }}>
                 <button
