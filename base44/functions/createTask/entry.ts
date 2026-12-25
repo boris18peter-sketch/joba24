@@ -41,14 +41,38 @@ export default async function (req: Request): Promise<Response> {
     const formError = validateGlobalForm(row, draft.category_details);
     if (formError) return Response.json({ error: 'invalid_form', message: formError }, { status: 400 });
 
-    const { client_id, client_name, client_rating, client_verified, origin_brand_id, ...rest } = draft;
+    // ── THE CLIENT MAY ONLY SET WHAT THE FORM OWNS ────────────────────────
+    // This used to spread the whole draft into a service-role create, so a
+    // crafted payload could also set status, worker_id/worker_name,
+    // payment_status, payment_held, payment_amount, applicants, views/clicks
+    // counters, invoice_html and every other money or trust field — written
+    // with an authority that bypasses Task RLS. Only the fields the publish
+    // form actually owns are copied; everything else is server-owned below.
+    const CLIENT_FIELDS = [
+      'title', 'description', 'price', 'base_price', 'max_price', 'auto_bump_enabled',
+      'location_name', 'city', 'lat', 'lng',
+      'address_building', 'address_floor', 'address_apartment', 'address_notes',
+      'category', 'category_details', 'approval_mode',
+      'expiry_duration_hours', 'expires_at', 'is_story', 'story_expires_at',
+      'images', 'video_url', 'requirements', 'contactPhone',
+      'payment_method', 'requires_invoice', 'verification_required',
+      'urgency_tag', 'scheduled_time',
+    ];
+    const owned: Record<string, any> = {};
+    for (const key of CLIENT_FIELDS) {
+      if (draft[key] !== undefined) owned[key] = draft[key];
+    }
+
     const record = normalizeTaskCategory(
-      { ...rest, category_details: { ...(draft.category_details || {}), brand_category_key: row.category_key } },
+      { ...owned, category_details: { ...(draft.category_details || {}), brand_category_key: row.category_key } },
       catalogue.map
     );
 
     const task = await base44.asServiceRole.entities.Task.create({
       ...record,
+      // Server-owned: a task is always created open, with no worker, no
+      // applicants and untouched payment/metric fields.
+      status: 'OPEN',
       client_id: user.id,
       client_name: user.full_name,
       client_rating: user.rating || 0,

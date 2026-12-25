@@ -71,6 +71,10 @@ Deno.serve(async (req) => {
       }
     }
 
+    // Whose profile is this? Only the owner (or an admin) is shown their own
+    // compliance status — see the response fields below.
+    const isSelfView = user.id === userId || user.role === 'admin';
+
     // Compute rating + completed-task count from LIVE data (service role) so the
     // public profile never depends on denormalized User fields that can drift
     // (e.g. wiped by the new-user simulator). Falls back to stored values.
@@ -142,8 +146,15 @@ Deno.serve(async (req) => {
         profile_photo: targetUser.profile_photo,
         profile_photos: targetUser.profile_photos,
         is_verified: targetUser.is_verified,
-        is_phone_verified: targetUser.is_phone_verified,
-        kyc_status: targetUser.kyc_status,
+        // ── THE KYC VERDICT IS THE OWNER'S OWN ──────────────────────────────
+        // This endpoint serves any signed-in caller asking about any member, so
+        // returning `kyc_status` told every one of them whether someone else is
+        // under review, rejected or unverified — a compliance status the User
+        // entity restricts to the record owner and admins. The boolean trust
+        // signal the profile UI needs (`is_verified`) is already above; these
+        // two are returned only about yourself.
+        is_phone_verified: isSelfView ? targetUser.is_phone_verified : undefined,
+        kyc_status: isSelfView ? targetUser.kyc_status : undefined,
         rating: computedRating,
         rating_count: computedRatingCount,
         tasks_completed: computedTasksCompleted,
