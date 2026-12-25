@@ -32,20 +32,86 @@ export async function beginHandshake(sid, key) {
   }
 }
 
+// ── ONE POLLER, RATE LIMITED ────────────────────────────────────────────────
+// The waiting screen and the background listener both ask for the token, and
+// both fired their own request several times a second. Every poll is a database
+// read of the login record, and together they exhausted the app's per-minute
+// read budget for that person — after which EVERY list the session needed was
+// refused: the task feed, the profile, the Live Activity card. The login itself
+// still worked, so the app simply looked broken right after signing in.
+//
+// Two rules keep the budget intact without slowing the login:
+//   • single flight — while a poll is in progress, every other caller shares
+//     its result instead of starting a second request;
+//   • a minimum gap — a caller arriving sooner than POLL_MIN_GAP_MS after the
+//     last request reuses that answer instead of hitting the server.
+// The token is still picked up within a second or two of being stored.
+const POLL_MIN_GAP_MS = 1500;
+// An abandoned login (the visitor closed the browser without finishing) must
+// not keep polling for ever. After this long the pending handshake is dropped,
+// so a later app resume starts clean instead of re-polling a dead attempt.
+const PENDING_LOGIN_TTL_MS = 5 * 60 * 1000;
+const PENDING_KEY = 'joba24_auth_started';
+
+let pollInFlight = null;
+let lastPollAt = 0;
+let lastPollResult = null;
+
+function forgetPendingLogin() {
+  try {
+    localStorage.removeItem('joba24_auth_sid');
+    localStorage.removeItem('joba24_auth_key');
+    localStorage.removeItem(PENDING_KEY);
+  } catch {}
+}
+
+function pendingLoginExpired(sid) {
+  try {
+    let pending = null;
+    try { pending = JSON.parse(localStorage.getItem(PENDING_KEY) || 'null'); } catch {}
+    if (!pending || pending.sid !== sid) {
+      // A new login (or the first poll of this one) starts its own clock.
+      localStorage.setItem(PENDING_KEY, JSON.stringify({ sid, at: Date.now() }));
+      return false;
+    }
+    return Date.now() - (Number(pending.at) || 0) > PENDING_LOGIN_TTL_MS;
+  } catch {
+    return false;
+  }
+}
+
 export async function pollHandshakeToken(sid, key) {
   if (!sid || !key) return null;
-  try {
-    const r = await fetch(HANDSHAKE_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'poll', sid, key }),
-    });
-    if (!r.ok) return null;
-    const data = await r.json().catch(() => ({}));
-    return data?.token ?? null;
-  } catch {
+
+  if (pendingLoginExpired(sid)) {
+    forgetPendingLogin();
     return null;
   }
+
+  // Shared result — a second caller never starts a second request.
+  if (pollInFlight) return pollInFlight;
+  if (Date.now() - lastPollAt < POLL_MIN_GAP_MS) return lastPollResult;
+
+  lastPollAt = Date.now();
+  pollInFlight = (async () => {
+    try {
+      const r = await fetch(HANDSHAKE_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'poll', sid, key }),
+      });
+      if (!r.ok) return null;
+      const data = await r.json().catch(() => ({}));
+      return data?.token ?? null;
+    } catch {
+      return null;
+    } finally {
+      pollInFlight = null;
+    }
+  })();
+
+  lastPollResult = await pollInFlight;
+  return lastPollResult;
 }
 
 // Store the OAuth handshake token via a raw fetch (NOT the SDK).
@@ -80,6 +146,7 @@ export async function completeNativeAuth(token) {
 
   localStorage.removeItem('joba24_auth_sid');
   localStorage.removeItem('joba24_auth_key');
+  localStorage.removeItem('joba24_auth_started');
   localStorage.setItem('base44_access_token', token);
   localStorage.setItem('token', token);
 

@@ -283,7 +283,11 @@ function WaitingForAuthScreen({ onCancel, loginUrl }) {
         completeNativeAuth(token);
         return;
       }
-      if (!stopped) setTimeout(poll, 500);
+      // 1.5s, not 500ms: every poll is a database read of the login record, and
+      // this loop running alongside the background listener is what exhausted
+      // the person's per-minute read budget (their feed and profile then had
+      // every read refused). The token is still picked up within two seconds.
+      if (!stopped) setTimeout(poll, 1500);
     };
     poll();
     // If the auto-fired intent:// didn't open Chrome (the WebView swallows it

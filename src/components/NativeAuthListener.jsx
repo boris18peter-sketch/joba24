@@ -49,10 +49,17 @@ export default function NativeAuthListener() {
       burstRunning = true;
       let attempts = 0;
       const tick = async () => {
-        if (stopped || attempts++ > 120) { burstRunning = false; return; }
+        // ── SLOW ENOUGH TO STAY INSIDE THE READ BUDGET ──────────────────────
+        // This used to fire every 250ms for up to 120 attempts — 240 reads a
+        // minute on its own, on top of the waiting screen's own loop. Together
+        // they exhausted the person's per-minute budget, and the task feed, the
+        // profile and the Live Activity then had every read refused. One poll
+        // per 1.5s still picks the token up within two seconds of it being
+        // stored, which is what the visitor experiences.
+        if (stopped || attempts++ > 20) { burstRunning = false; return; }
         await pollOnce();
         if (!stopped && localStorage.getItem('joba24_auth_sid')) {
-          setTimeout(tick, 250);
+          setTimeout(tick, 1500);
         } else {
           burstRunning = false;
         }
@@ -83,7 +90,10 @@ export default function NativeAuthListener() {
     }
 
     // 2) Keep polling while a handshake is pending.
-    const pollTimer = setInterval(pollOnce, 1000);
+    // Same budget: a steady poll every 2s while a login is pending. The shared
+    // poller also refuses to run two requests inside 1.5s, so this can never
+    // stack with the burst.
+    const pollTimer = setInterval(pollOnce, 2000);
     pollBurst();
 
     // 3) App returns to foreground → poll immediately. (Capacitor bridge only.)
