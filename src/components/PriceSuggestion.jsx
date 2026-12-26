@@ -170,7 +170,7 @@ export default function PriceSuggestion({
   // ── STATE 2 — ANALYSING ───────────────────────────────────────────────────
   if (status === 'loading') {
     return (
-      <div dir={isRTL ? 'rtl' : 'ltr'} style={{ ...surface, ...(compact ? { minHeight: 58 } : {}) }}>
+      <div dir={isRTL ? 'rtl' : 'ltr'} style={{ ...surface, ...(compact ? { minHeight: 66 } : {}) }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <Sparkles size={13} color="var(--brand-primary)" style={{ flexShrink: 0 }} />
           <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-1)' }}>
@@ -190,7 +190,7 @@ export default function PriceSuggestion({
   // ── STATE 2b — COULD NOT CALCULATE (step-by-step form only) ──────────────
   if (status === 'error') {
     return (
-      <div dir={isRTL ? 'rtl' : 'ltr'} style={{ ...surface, minHeight: 58 }}>
+      <div dir={isRTL ? 'rtl' : 'ltr'} style={{ ...surface, minHeight: 66 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <Sparkles size={13} color="var(--text-3)" style={{ flexShrink: 0 }} />
           <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-1)' }}>
@@ -250,10 +250,10 @@ export default function PriceSuggestion({
     return (
       <div dir={isRTL ? 'rtl' : 'ltr'} style={{ marginBottom: 4 }}>
         <div style={{
-          display: 'flex', alignItems: 'center', gap: 4, marginBottom: 6,
-          fontSize: 11.5, fontWeight: 700, color: 'var(--text-3)',
+          display: 'flex', alignItems: 'center', gap: 5, marginBottom: 8,
+          fontSize: 13, fontWeight: 800, color: 'var(--text-2)',
         }}>
-          <Sparkles size={12} color="var(--brand-primary)" />
+          <Sparkles size={14} color="var(--brand-primary)" />
           {t('ps_title_compact', 'המלצת AI למשימה שלך')}
         </div>
 
@@ -263,33 +263,33 @@ export default function PriceSuggestion({
           style={{
             width: '100%', textAlign: isRTL ? 'right' : 'left', cursor: 'pointer',
             background: 'var(--brand-primary-light)',
-            border: '1px solid var(--border-2)',
-            borderRadius: 14, padding: '10px 13px',
-            display: 'flex', alignItems: 'center', gap: 10,
+            border: '1.5px solid var(--border-2)',
+            borderRadius: 16, padding: '15px 16px',
+            display: 'flex', alignItems: 'center', gap: 12,
             minHeight: 'unset', WebkitTapHighlightColor: 'transparent',
           }}
         >
           <div style={{ flex: 1, minWidth: 0 }}>
             <div dir="ltr" style={{
-              fontSize: 24, fontWeight: 900, color: 'var(--brand-primary)',
-              letterSpacing: -0.6, lineHeight: 1.1,
+              fontSize: 32, fontWeight: 900, color: 'var(--brand-primary)',
+              letterSpacing: -1, lineHeight: 1.05,
               textAlign: isRTL ? 'right' : 'left',
             }}>
               ₪{amount}{suffix}
             </div>
-            <div style={{ fontSize: 11.5, color: 'var(--text-2)', fontWeight: 500, marginTop: 2 }}>
+            <div style={{ fontSize: 13, color: 'var(--text-2)', fontWeight: 500, marginTop: 5 }}>
               {t('ps_range_label', 'טווח מחירים משוער')}:{' '}
               <span dir="ltr" style={{ fontWeight: 700, color: 'var(--text-1)' }}>{low}–{high} ₪{suffix}</span>
             </div>
           </div>
           <span style={{
             display: 'flex', alignItems: 'center', gap: 3, flexShrink: 0,
-            fontSize: 12.5, fontWeight: 800,
+            fontSize: 14, fontWeight: 800,
             color: applied ? 'var(--color-success)' : 'var(--brand-primary)',
           }}>
             {applied
-              ? <><Check size={14} /> {t('ps_price_updated', 'המחיר עודכן')}</>
-              : <>{t('ps_use', 'השתמש')} <Chevron size={14} /></>}
+              ? <><Check size={16} /> {t('ps_price_updated', 'המחיר עודכן')}</>
+              : <>{t('ps_use', 'השתמש')} <Chevron size={16} /></>}
           </span>
         </button>
       </div>

@@ -1416,6 +1416,53 @@ html.j-desktop-scale .mobile-modal-center > div { max-height: calc(var(--app-h) 
 .j-pubform select { box-shadow: none !important; }
 
 /* ════════════════════════════════════════════════════════════════════
+   THE STEP-BY-STEP FORM — one headline, one answer, one action
+   ════════════════════════════════════════════════════════════════════
+   The question of a step is the screen's headline, so it is set at the size a
+   headline deserves: roughly double the body copy, at the heaviest weight the
+   app owns, with the tracking tightened so a long Hebrew sentence reads as one
+   line of thought rather than a stack of words. The hint under it is muted and
+   only a step above body copy, so the order is unmistakable: question, then
+   reassurance, then the field that answers it.
+
+   `!important` is required because these are paragraphs and headings inside the
+   publish form, whose own type scale pins every `p` and `label`. */
+.j-pubform .j-step-title {
+  margin: 0;
+  font-size: clamp(26px, 7.6vw, 33px) !important;
+  font-weight: 900 !important;
+  line-height: 1.16 !important;
+  letter-spacing: -1px;
+  color: var(--text-1);
+}
+.j-pubform .j-step-hint {
+  margin: 12px 0 0;
+  font-size: 15.5px !important;
+  font-weight: 500 !important;
+  line-height: 1.5 !important;
+  color: var(--text-2);
+}
+
+/* ── THE ANSWER FIELDS ──────────────────────────────────────────────────────
+   The platform pins every input to 16px (so iOS cannot zoom the page on focus),
+   and it does so with `!important` inside `@layer base`. For important
+   declarations the layer order is REVERSED, so an unlayered `!important` here
+   would lose to it. These two live inside the same layer and win on
+   specificity instead — which is the only way a field is allowed to be larger
+   than body copy. */
+@layer base {
+  .j-pubform .j-answer-lg {
+    font-size: 22px !important;
+    font-weight: 700 !important;
+  }
+  .j-pubform .j-price-input {
+    font-size: 32px !important;
+    font-weight: 800 !important;
+    letter-spacing: -1px;
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════════
    THE FORM'S TYPE SCALE — one size per role, so the form reads as one
    ════════════════════════════════════════════════════════════════════
    The form's text had drifted across nine sizes between 10px and 14.5px: a

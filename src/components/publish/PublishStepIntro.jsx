@@ -1,31 +1,27 @@
 import { wizardCopy } from '@/lib/publishWizardCopy';
 
 /**
- * PublishStepIntro — the question the current step asks.
+ * PublishStepIntro — the question of the step, at the size of a question.
  *
- * It used to open every screen with an icon tile, a headline and a paragraph of
- * explanation. The paragraph was read once; after that it stood between the
- * question and the thing to press, on every single step. What is left is the one
- * line that matters, at heading weight, so the eye lands on the question first
- * and never has to read past anything to find it.
+ * ── IT IS THE SCREEN'S HEADLINE, NOT A HEADER LABEL ─────────────────────────
+ * This used to be a 19px line inside the form's header, squeezed beside a close
+ * button and a worker count, so the one sentence the whole screen exists to ask
+ * was the same size as the chrome around it. It is now the largest thing on the
+ * screen and sits in the content area, under a header that carries nothing but
+ * the way out and the progress — which is what gives the flow a hierarchy: the
+ * question leads, the field under it answers, the action closes the screen.
  *
- * The icon is gone for the same reason: a step is identified by its question,
- * and a second mark competing with it only split the attention.
+ * The hint is written only where the question genuinely cannot stand alone (the
+ * price, where "you set the number" is the whole point of the screen).
  */
 export default function PublishStepIntro({ stepKey, fieldOn, hasCategory }) {
-  const { title } = wizardCopy(stepKey, fieldOn, hasCategory);
+  const { title, hint } = wizardCopy(stepKey, fieldOn, hasCategory);
   if (!title) return null;
 
   return (
-    <h2 style={{
-      margin: 0,
-      fontSize: 22,
-      fontWeight: 800,
-      lineHeight: 1.28,
-      letterSpacing: -0.5,
-      color: 'var(--text-1)',
-    }}>
-      {title}
-    </h2>
+    <div>
+      <h2 className="j-step-title">{title}</h2>
+      {hint && <p className="j-step-hint">{hint}</p>}
+    </div>
   );
 }

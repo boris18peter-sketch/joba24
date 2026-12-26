@@ -1,4 +1,4 @@
-import { Clock, Calendar, X } from 'lucide-react';
+import { Clock, Calendar, X, Check } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import SelectionSheet from '@/components/SelectionSheet';
 import SectionCard from '@/components/publish/SectionCard';
@@ -52,6 +52,7 @@ export default function PublishScheduleCard({
           )}
           <div style={panel}>
             <SelectionSheet
+              large={slider}
               value={form.expiry_hours === null ? 'null' : String(form.expiry_hours)}
               options={EXPIRY_OPTIONS.map((opt) => ({ value: opt.hours === null ? 'null' : String(opt.hours), label: t(opt.i18n_key) }))}
               onChange={(v) => set('expiry_hours', v === 'null' ? null : v === 'custom' ? 'custom' : parseFloat(v))}
@@ -76,7 +77,15 @@ export default function PublishScheduleCard({
           {/* Two columns, two rows, four short answers. The selected one is the
               brand's own blue rather than four different accent colours: four
               unrelated hues turned a simple question into a colour-coded quiz. */}
-          <div style={{ ...panel, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+          {/* ── FOUR ANSWERS, TWO SHAPES ─────────────────────────────────────
+              In the long form the four timing answers are a compact 2×2 block,
+              because six more questions are waiting under them. On the
+              step-by-step form this is the whole screen: the answers are full
+              width, one under the other, tall enough to press without aiming,
+              and the chosen one is marked on the side the eye finishes on. */}
+          <div style={slider
+            ? { ...panel, display: 'grid', gap: 9, padding: 10 }
+            : { ...panel, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
             {URGENCY_TAGS.map((tag) => {
               const isActive = form.urgency_tag === tag.value;
               return (
@@ -85,16 +94,25 @@ export default function PublishScheduleCard({
                   type="button"
                   onClick={() => set('urgency_tag', isActive ? '' : tag.value)}
                   style={{
-                    minHeight: 46, padding: '0 10px', borderRadius: 12, fontSize: 14.5,
+                    minHeight: slider ? 60 : 46,
+                    padding: slider ? '0 16px' : '0 10px',
+                    borderRadius: slider ? 14 : 12,
+                    fontSize: slider ? 16.5 : 14.5,
                     fontWeight: isActive ? 700 : 500,
-                    cursor: 'pointer', textAlign: 'center',
+                    cursor: 'pointer',
+                    textAlign: slider ? 'start' : 'center',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: slider ? 'space-between' : 'center',
+                    gap: 8,
                     background: isActive ? 'var(--brand-primary-light)' : 'var(--surface-2)',
                     color: isActive ? 'var(--brand-primary)' : 'var(--text-2)',
                     border: `1.5px solid ${isActive ? 'var(--brand-primary)' : 'var(--border-1)'}`,
                     transition: 'all 0.15s',
                   }}
                 >
-                  {t(tag.i18n_key)}
+                  <span>{t(tag.i18n_key)}</span>
+                  {slider && isActive && <Check size={19} strokeWidth={3} style={{ flexShrink: 0 }} />}
                 </button>
               );
             })}
@@ -121,13 +139,13 @@ export default function PublishScheduleCard({
                   const val = e.target.value;
                   set('scheduled_time', val ? new Date(val).toISOString() : '');
                 }}
-                style={{ flex: 1, height: 48, borderRadius: 12, border: '1.5px solid var(--border-1)', background: 'var(--surface-2)', padding: '0 14px', color: 'var(--text-1)', outline: 'none', boxSizing: 'border-box', fontFamily: 'inherit' }}
+                style={{ flex: 1, height: slider ? 54 : 48, borderRadius: slider ? 14 : 12, border: '1.5px solid var(--border-1)', background: 'var(--surface-2)', padding: '0 14px', color: 'var(--text-1)', outline: 'none', boxSizing: 'border-box', fontFamily: 'inherit' }}
               />
               {form.scheduled_time && (
                 <button
                   type="button"
                   onClick={() => set('scheduled_time', '')}
-                  style={{ width: 48, height: 48, borderRadius: 12, border: '1.5px solid var(--border-1)', background: 'var(--surface-2)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: 'var(--text-2)' }}
+                  style={{ width: slider ? 54 : 48, height: slider ? 54 : 48, borderRadius: slider ? 14 : 12, border: '1.5px solid var(--border-1)', background: 'var(--surface-2)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: 'var(--text-2)' }}
                   title={t('ct_reset_dt')}
                 >
                   <X size={18} />

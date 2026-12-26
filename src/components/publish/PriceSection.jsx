@@ -37,7 +37,8 @@ export default function PriceSection({
             value={form.hourly_rate}
             onChange={e => { if (hasActiveApplications) return; const v = e.target.value.replace(/[^0-9]/g, ''); updateHourly('hourly_rate', v); clearError?.(); }}
             disabled={hasActiveApplications}
-            style={fieldStyle({ height: 48, fontSize: 18, fontWeight: 600 })}
+            className={slider ? 'j-answer-lg' : undefined}
+            style={fieldStyle({ height: slider ? 60 : 48, fontSize: 18, fontWeight: 600 })}
           />
           <p style={{ fontSize: 10, color: 'var(--text-3)', marginTop: 4, fontWeight: 600 }}>{t('ct_per_hour')}</p>
         </div>
@@ -51,7 +52,8 @@ export default function PriceSection({
               value={form.hours}
               onChange={e => { if (hasActiveApplications) return; const v = e.target.value.replace(/[^0-9.]/g, ''); updateHourly('hours', v); clearError?.(); }}
               disabled={hasActiveApplications}
-              style={fieldStyle({ height: 48, fontSize: 18, fontWeight: 600 })}
+              className={slider ? 'j-answer-lg' : undefined}
+              style={fieldStyle({ height: slider ? 60 : 48, fontSize: 18, fontWeight: 600 })}
             />
           )}
           <p style={{ fontSize: 10, color: 'var(--text-3)', marginTop: 4, fontWeight: 600 }}>{scheduleDriven ? t('ct_from_schedule') : t('ct_num_hours')}</p>
@@ -143,21 +145,49 @@ export default function PriceSection({
     </>
   );
 
+  // ── THE ANSWER, AT THE SIZE OF AN ANSWER ─────────────────────────────────
+  // On the step-by-step form this field is the only thing the publisher types,
+  // and it sat at the same weight as every other field in the form. The number
+  // now has the room of a real answer: a tall field, the shekel on the reading
+  // side, and the digits large and centred, so the figure can be read from an
+  // arm's length the way a price should be.
+  const sliderBudgetField = (
+    <div style={{
+      display: 'flex', alignItems: 'center', gap: 8,
+      height: 68, padding: '0 18px',
+      borderRadius: 16,
+      background: 'var(--input-bg)',
+      border: `1.5px solid ${errors.price ? '#ef4444' : 'var(--border-1)'}`,
+      opacity: hasActiveApplications ? 0.5 : 1,
+    }}>
+      <span aria-hidden="true" style={{ fontSize: 26, fontWeight: 800, color: 'var(--text-3)', lineHeight: 1 }}>₪</span>
+      <Input type="text" inputMode="numeric" pattern="[0-9]*" placeholder=""
+        value={form.price}
+        onChange={e => { if (hasActiveApplications) return; const v = e.target.value.replace(/[^0-9]/g, ''); set('price', v); clearError?.(); }}
+        disabled={hasActiveApplications}
+        className="j-price-input"
+        style={{
+          flex: 1, minWidth: 0, height: '100%', padding: 0, borderRadius: 0,
+          background: 'transparent', border: 'none', boxShadow: 'none',
+          textAlign: 'center',
+        }}
+      />
+    </div>
+  );
+
   // ── THE STEP-BY-STEP FORM ─────────────────────────────────────────────────
-  // The question is in the step's header, so the screen opens with the one line
-  // that answers "who decides the price", then the recommendation, then the
-  // field. Nothing here repeats the question or explains the obvious.
+  // The question, and the reassurance that the number is the publisher's to set,
+  // are the step's own headline above this block — so the screen runs straight
+  // from them into the recommendation and then into the field it fills. Nothing
+  // here repeats the question or explains the obvious.
   if (slider) {
     return (
       <SectionCard>
-        <p style={{ margin: '0 0 4px', fontSize: 13.5, fontWeight: 600, color: 'var(--text-2)' }}>
-          ב-Joba24 אתה קובע את המחיר!
-        </p>
         {suggestion}
         {isHourly ? (
-          <div style={{ marginTop: 12 }}>{hourlyFields}</div>
+          <div style={{ marginTop: 18 }}>{hourlyFields}</div>
         ) : (
-          <div style={{ marginTop: 12 }}>{budgetField}</div>
+          <div style={{ marginTop: 18 }}>{sliderBudgetField}</div>
         )}
         {hasActiveApplications && <p style={{ fontSize: 12, color: 'var(--color-danger)', marginBottom: 6 }}>{t('ct_price_locked')}</p>}
         {errors.price && <p style={{ fontSize: 12, color: '#ef4444', marginBottom: 6 }}>{t('ct_required')}</p>}

@@ -11,7 +11,7 @@ import { Check, ChevronDown } from 'lucide-react';
  *   placeholder - string shown in trigger when nothing selected
  *   label       - optional label above trigger
  */
-export default function SelectionSheet({ value, options, onChange, placeholder = 'בחר...', label }) {
+export default function SelectionSheet({ value, options, onChange, placeholder = 'בחר...', label, large = false }) {
   const [open, setOpen] = useState(false);
   const selected = options.find(o => String(o.value) === String(value));
 
@@ -30,10 +30,10 @@ export default function SelectionSheet({ value, options, onChange, placeholder =
         type="button"
         onClick={() => setOpen(true)}
         style={{
-          width: '100%', height: 48, borderRadius: 12,
+          width: '100%', height: large ? 56 : 48, borderRadius: large ? 14 : 12,
           background: 'var(--input-bg)', border: '1.5px solid var(--border-1)',
-          paddingRight: 14, paddingLeft: 12,
-          fontSize: 14, fontFamily: 'inherit', color: selected ? 'var(--text-1)' : 'var(--text-3)',
+          paddingRight: large ? 16 : 14, paddingLeft: large ? 14 : 12,
+          fontSize: large ? 16.5 : 14, fontFamily: 'inherit', color: selected ? 'var(--text-1)' : 'var(--text-3)',
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
           cursor: 'pointer', direction: 'rtl', textAlign: 'right',
           WebkitTapHighlightColor: 'transparent',

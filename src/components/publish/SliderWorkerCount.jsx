@@ -26,8 +26,8 @@ export default function SliderWorkerCount({ category, city }) {
 
   return (
     <div style={{
-      display: 'flex', alignItems: 'center', gap: 5,
-      marginTop: 4, fontSize: 11.5, fontWeight: 600, color: 'var(--text-3)',
+      display: 'flex', alignItems: 'center', gap: 6,
+      marginTop: 12, fontSize: 12.5, fontWeight: 600, color: 'var(--text-3)',
       minWidth: 0,
     }}>
       <span style={{

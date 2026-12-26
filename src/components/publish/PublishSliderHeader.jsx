@@ -1,35 +1,35 @@
 import { X } from 'lucide-react';
-import PublishStepIntro from '@/components/publish/PublishStepIntro';
-import SliderWorkerCount from '@/components/publish/SliderWorkerCount';
 
 /**
- * PublishSliderHeader — the whole top of the step-by-step form: the question
- * being asked, the way out, how many professionals can answer it, and how far
- * along this publisher is.
+ * PublishSliderHeader — the form's chrome, and nothing else.
  *
- * ── ONE QUIET SURFACE ───────────────────────────────────────────────────────
- * This was a brand-coloured band carrying a form title, a subtitle, a worker
- * pill and a progress row — four competing things above a screen that is meant
- * to hold ONE question. It is now the page's own surface with a hairline under
- * it: the question in ink, the count as one muted line, and a thin bar that
- * moves as the form advances. Nothing on it is coloured except the progress, so
- * the only thing the eye is drawn to is the question.
+ * ── IT CARRIES NO QUESTION ──────────────────────────────────────────────────
+ * This used to hold the step's question, the worker count and the progress in
+ * one band, so the sentence the screen exists to ask was shoulder to shoulder
+ * with a close button. The question now lives in the content area as the
+ * screen's headline (see PublishStepIntro), and this band keeps only what is
+ * true of every step: the way out, and how far along the publisher is.
+ *
+ * That is what separates the header from the question: the header is a thin
+ * strip of chrome with no line under it, and the question begins well below it,
+ * at a size nothing on the strip can compete with.
+ *
+ * The progress is a line, not a row of pips: a row told the publisher how MANY
+ * screens were left and made a short form feel long. The width animates, so a
+ * step forward is felt rather than announced.
  */
-export default function PublishSliderHeader({
-  stepKey, fieldOn, hasCategory, step, total, onClose, category, city,
-}) {
+export default function PublishSliderHeader({ step, total, onClose }) {
   const pct = total > 0 ? Math.round(((step + 1) / total) * 100) : 100;
 
   return (
     <div style={{
       flexShrink: 0,
       background: 'var(--pub-bg)',
-      borderBottom: '1px solid var(--pub-border)',
-      padding: '10px 16px 10px',
+      padding: '8px 16px 2px',
       position: 'relative',
       zIndex: 5,
     }}>
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         <button
           type="button"
           onClick={onClose}
@@ -38,31 +38,23 @@ export default function PublishSliderHeader({
             width: 32, height: 32, minHeight: 32, minWidth: 32, flexShrink: 0,
             borderRadius: 10, background: 'transparent', border: 'none',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            cursor: 'pointer', marginTop: 2, padding: 0,
+            cursor: 'pointer', padding: 0,
             WebkitTapHighlightColor: 'transparent',
           }}
         >
           <X size={19} color="var(--text-2)" strokeWidth={2.4} />
         </button>
 
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <PublishStepIntro stepKey={stepKey} fieldOn={fieldOn} hasCategory={hasCategory} />
-          <SliderWorkerCount category={category} city={city} />
-        </div>
-      </div>
-
-      {/* The progress is a line, not a row of pips: a row told the publisher how
-          MANY screens were left and made a short form feel long. The width
-          animates, so a step forward is felt rather than announced. */}
-      <div style={{
-        height: 3, marginTop: 10, borderRadius: 99,
-        background: 'var(--surface-3)', overflow: 'hidden',
-      }}>
         <div style={{
-          height: '100%', width: `${pct}%`, borderRadius: 99,
-          background: 'var(--brand-primary)',
-          transition: 'width 240ms cubic-bezier(0.32, 0.72, 0, 1)',
-        }} />
+          flex: 1, height: 3, borderRadius: 99,
+          background: 'var(--surface-3)', overflow: 'hidden',
+        }}>
+          <div style={{
+            height: '100%', width: `${pct}%`, borderRadius: 99,
+            background: 'var(--brand-primary)',
+            transition: 'width 240ms cubic-bezier(0.32, 0.72, 0, 1)',
+          }} />
+        </div>
       </div>
     </div>
   );

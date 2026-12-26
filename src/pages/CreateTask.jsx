@@ -1642,14 +1642,9 @@ export default function CreateTask() {
           is the LONG form's header and stays exactly as it was. */}
       {isSliderForm && (
         <PublishSliderHeader
-          stepKey={wizardKey}
-          fieldOn={fieldOn}
-          hasCategory={!!form.category}
           step={stepIdx}
           total={wizardTotal}
           onClose={closeForm}
-          category={form.category}
-          city={form.city}
         />
       )}
       {!isSliderForm && (() => {
@@ -1760,7 +1755,20 @@ export default function CreateTask() {
           pinned under it, never floating over a field, dismissible with one ×. */}
       <PublishHelpVideo />
 
-      <div ref={wizardScrollRef} className="px-4 pt-4 space-y-5" style={{ flex: 1, minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain', paddingBottom: 20 }}>
+      {/* ── THE SCROLLER, IN BOTH FORMS ─────────────────────────────────────
+          The long form is one long column of sections, so it keeps its padding
+          and its stack gap. The step-by-step form hands the whole area to the
+          step: no top padding, no gaps, no bottom padding — the stage measures
+          itself against this box and fills it, which is what stops a short step
+          from stacking against the header with empty space under it. */}
+      <div
+        ref={wizardScrollRef}
+        className={isSliderForm ? '' : 'px-4 pt-4 space-y-5'}
+        style={{
+          flex: 1, minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain',
+          ...(isSliderForm ? { padding: '0 16px' } : { paddingBottom: 20 }),
+        }}
+      >
         {/* Draft restore indicator */}
         {!isRepost && !isEditMode && form.title && (
           <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 14, padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -1927,7 +1935,7 @@ export default function CreateTask() {
             // text, so a detailed description is never typed inside a small box —
             // and an empty one does not take a third of the screen.
             onInput={e => { const el = e.currentTarget; el.style.height = 'auto'; el.style.height = `${Math.min(Math.max(el.scrollHeight, 104), 360)}px`; }}
-            style={{ display: 'block', width: '100%', background: 'transparent', border: 'none', borderRadius: 0, boxShadow: 'none', padding: 0, resize: 'none', minHeight: 104, lineHeight: 1.6, fontSize: 16, fontWeight: 400 }} rows={4}
+            style={{ display: 'block', width: '100%', background: 'transparent', border: 'none', borderRadius: 0, boxShadow: 'none', padding: 0, resize: 'none', minHeight: isSliderForm ? 136 : 104, lineHeight: 1.6, fontSize: 16, fontWeight: 400 }} rows={4}
           />
           {/* Attach, dictate and categorise — one line under the text. */}
           <MediaUploader
@@ -2235,10 +2243,12 @@ export default function CreateTask() {
           </div>
         </div>
         )}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 7 }}>
+        {/* Four answers in one row in the long form; two comfortable rows in the
+            step-by-step form, where this is the only question on the screen. */}
+        <div style={{ display: 'grid', gridTemplateColumns: isSliderForm ? '1fr 1fr' : 'repeat(4, 1fr)', gap: isSliderForm ? 9 : 7 }}>
           {PAYMENT_METHODS.map(pm => (
             <button key={pm.value} onClick={() => { set('payment_method', form.payment_method === pm.value ? '' : pm.value); setErrors(p => ({...p, payment_method: false})); }}
-              style={{ width: '100%', padding: '11px 4px', borderRadius: 12, fontSize: 14, fontWeight: form.payment_method === pm.value ? 600 : 500, cursor: 'pointer', textAlign: 'center', transition: 'all 0.15s', ...(form.payment_method === pm.value ? activeBtn : { ...inactiveBtn, outline: errors.payment_method ? '1.5px solid #ef4444' : 'none' }) }}
+              style={{ width: '100%', minHeight: isSliderForm ? 58 : undefined, padding: isSliderForm ? '0 10px' : '11px 4px', borderRadius: isSliderForm ? 14 : 12, fontSize: isSliderForm ? 15.5 : 14, fontWeight: form.payment_method === pm.value ? 600 : 500, cursor: 'pointer', textAlign: 'center', transition: 'all 0.15s', ...(form.payment_method === pm.value ? activeBtn : { ...inactiveBtn, outline: errors.payment_method ? '1.5px solid #ef4444' : 'none' }) }}
             >{t(pm.i18n_key)}</button>
           ))}
         </div>
@@ -2287,7 +2297,7 @@ export default function CreateTask() {
               if (typed === (me?.phone || '')) return;
               base44.auth.updateMe({ phone: typed }).catch(() => {});
             }}
-            style={{ background: 'var(--input-bg)', border: `1.5px solid ${errors.contactPhone ? '#ef4444' : 'var(--border-1)'}`, borderRadius: 12, height: 48, fontSize: 16 }}
+            style={{ background: 'var(--input-bg)', border: `1.5px solid ${errors.contactPhone ? '#ef4444' : 'var(--border-1)'}`, borderRadius: isSliderForm ? 14 : 12, height: isSliderForm ? 58 : 48, fontSize: 16 }}
           />
           {errors.contactPhone && <p style={{ fontSize: 11, color: '#ef4444', marginTop: 6, fontWeight: 700 }}>{t('ct_phone_err')}</p>}
         </SectionCard>
@@ -2301,7 +2311,15 @@ export default function CreateTask() {
             them, so moving a section in the dashboard moves it here. */}
         {isSliderForm
           ? (
-            <SliderStage step={stepIdx} isRTL={isRTL}>
+            <SliderStage
+              step={stepIdx}
+              isRTL={isRTL}
+              stepKey={wizardKey}
+              fieldOn={fieldOn}
+              hasCategory={!!form.category}
+              category={form.category}
+              city={form.city}
+            >
               {wizardKey ? sections[wizardKey] : null}
             </SliderStage>
           )
