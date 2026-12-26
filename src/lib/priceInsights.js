@@ -122,14 +122,46 @@ export function priceSignature(input) {
   ].join('|');
 }
 
+/**
+ * The recommendation already computed for these exact details, or null.
+ *
+ * Used to show an answer the moment a card appears (the calculation is started
+ * ahead of time on the earlier steps of the form) instead of opening on a
+ * spinner for details that were already known.
+ */
+export function peekPrice(input) {
+  const hit = resultCache.get(priceSignature(input));
+  if (hit && Date.now() - hit.ts < RESULT_TTL) return hit.data;
+  return null;
+}
+
 // ── The analysis call ──
-// Returns null when the LLM produced nothing usable (caller falls back to the
-// curated category range).
+// Returns null when the LLM produced nothing usable.
+// ── ONE CALCULATION PER SET OF DETAILS, EVEN WHEN TWO SURFACES ASK AT ONCE ──
+// The recommendation is now started ahead of the price screen (usePricePrefetch)
+// and read back by the card that opens on it. If the card opens before that
+// calculation has answered, both would otherwise send the same request: two live
+// market lookups for one task, the slower one deciding which figure is read. The
+// second caller waits for the first.
+const inFlight = new Map();
+
 export async function analyzePrice(input) {
-  const { category, categoryLabel, estimatedTime, description, location, isHourly, distance, images, lang, detailsText, requirementsText } = input || {};
   const signature = priceSignature(input);
   const cachedResult = resultCache.get(signature);
   if (cachedResult && Date.now() - cachedResult.ts < RESULT_TTL) return cachedResult.data;
+  if (inFlight.has(signature)) return inFlight.get(signature);
+
+  const run = computePriceAnalysis(input, signature);
+  inFlight.set(signature, run);
+  try {
+    return await run;
+  } finally {
+    inFlight.delete(signature);
+  }
+}
+
+async function computePriceAnalysis(input, signature) {
+  const { category, categoryLabel, estimatedTime, description, location, isHourly, distance, images, lang, detailsText, requirementsText } = input || {};
 
   const configRange = getRateRange(category, isHourly);
   const taskCount = countDistinctTasks(description);

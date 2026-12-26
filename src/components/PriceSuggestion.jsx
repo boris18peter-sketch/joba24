@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Sparkles, Loader2, Search, Wrench, Package, ChevronLeft, ChevronRight, Check } from 'lucide-react';
+import { Sparkles, Loader2, Search, Wrench, Package, ChevronLeft, ChevronRight, Check, RefreshCw } from 'lucide-react';
 import { useLanguage } from '@/lib/LanguageContext';
 import { useGlobalCategories, globalFieldChain } from '@/lib/brand/globalCategories';
-import { analyzePrice, getRateRange, priceSignature } from '@/lib/priceInsights';
+import { analyzePrice, getRateRange, priceSignature, peekPrice } from '@/lib/priceInsights';
 import { trackEvent } from '@/lib/analytics';
 
 // Confidence → chip styling. Keys match the `confidence` values the engine returns.
@@ -29,22 +29,37 @@ function AnalysisRow({ icon, label, value }) {
 }
 
 /**
- * PriceSuggestion — one recommended price, its estimated range, and the
- * analysis it is based on, in ONE clickable blue box.
+ * PriceSuggestion — one recommended price for this task.
  *
- * ── THE SHAPE OF THIS CARD IS THE POINT ─────────────────────────────────────
- * The recommendation is the largest thing on the card, the range sits under it
- * as supporting context (never as a set of options), and the analysis is always
- * visible rather than folded behind a dropdown: seeing what the model read in
- * the task is what makes the number believable. The whole box is the action —
- * one tap writes the amount into the budget — and the budget stays editable
- * afterwards.
+ * ── IT OPENS WITH ITS ANSWER ────────────────────────────────────────────────
+ * The calculation was started by this card, and this card only exists on the
+ * price step — so the publisher arrived at "how much do you want to pay?" and
+ * the recommendation for the task they had just described began loading at that
+ * instant. It is now started ahead of time (usePricePrefetch) and read back here
+ * from the same cache, so the card appears already answered. `prefetched` is that
+ * answer, handed in directly when the caller has it.
+ *
+ * ── IT NEVER DISAPPEARS ─────────────────────────────────────────────────────
+ * While a figure is being worked out the card stays on the screen, at its own
+ * height, saying so. It used to return nothing in the moments between details,
+ * so the slot collapsed and reopened — which read as the recommendation failing.
+ *
+ * ── IT NEVER TOUCHES THE PRICE ON ITS OWN ───────────────────────────────────
+ * A number the publisher typed is theirs. The card only writes into the field
+ * when it is pressed, and a failure never blocks publishing: the field is right
+ * there and the form submits without a recommendation.
+ *
+ * `variant="slider"` is the light form of the card: the figure, the range and
+ * one action, with no analysis panel — the step-by-step form shows one question
+ * per screen and the recommendation is support for it, not a second screen.
  */
-export default function PriceSuggestion({ category, estimatedTime, description, location, isHourly, distance, images, detailsText, requirementsText, onAccept }) {
+export default function PriceSuggestion({
+  category, estimatedTime, description, location, isHourly, distance, images,
+  detailsText, requirementsText, onAccept, prefetched, variant = 'default',
+}) {
   const { t, isRTL, lang } = useLanguage();
   const { map: categoryMap } = useGlobalCategories();
-  const [result, setResult] = useState(null);
-  const [applied, setApplied] = useState(false);
+  const compact = variant === 'slider';
 
   // The model must receive the category as a HUMAN NAME with its taxonomy
   // context, never the raw slug: "elec_panel" means nothing to it, while
@@ -61,47 +76,80 @@ export default function PriceSuggestion({ category, estimatedTime, description, 
   const hasDetails = (detailsText || '').trim().length > 0;
   const hasRequirements = (requirementsText || '').trim().length > 0;
   const hasText = (description || '').trim().length >= 15;
-  const ready = !!category && (hasText || hasPhotos || hasDetails || hasRequirements);
+  // ── WHAT IT TAKES TO SAY SOMETHING ────────────────────────────────────────
+  // The long form waits for a description (or the category's answers) before it
+  // offers a figure. The step-by-step form is standing ON the price screen: the
+  // service is chosen and the engine has a market range for it, so a short
+  // description must not be the reason the recommendation is missing from the
+  // one screen that asks for a price.
+  const ready = compact
+    ? !!category
+    : !!category && (hasText || hasPhotos || hasDetails || hasRequirements);
+
+  const input = {
+    category, categoryLabel, estimatedTime, description, location, isHourly,
+    distance, images, lang, detailsText, requirementsText,
+  };
 
   // ── ONE STABLE KEY FOR "THE DETAILS THE PRICE DEPENDS ON" ────────────────
   // A signature of the actual content is the only thing that may trigger a new
   // recommendation, so a re-render can never change the number on screen — and
-  // a recommendation for DIFFERENT details is cleared instead of being left
+  // a recommendation for DIFFERENT details is replaced instead of being left
   // there as a stale figure.
-  const signature = priceSignature({
-    category, isHourly, estimatedTime, description, location, distance, images, lang, detailsText, requirementsText,
-  });
+  const signature = priceSignature(input);
+
+  const cachedOnMount = prefetched || peekPrice(input) || null;
+  const [result, setResult] = useState(cachedOnMount);
+  const [status, setStatus] = useState(cachedOnMount ? 'ok' : 'loading');
+  const [attempt, setAttempt] = useState(0);
+  const [applied, setApplied] = useState(false);
 
   useEffect(() => {
     if (!category || !ready) return;
+
+    // An answer already computed for these exact details is shown at once: no
+    // spinner, no recalculation, no change of mind a second later.
+    const cached = prefetched || peekPrice(input);
+    if (cached) {
+      setResult(cached);
+      setStatus('ok');
+      return;
+    }
+
     let cancelled = false;
-    setApplied(false);
+    setResult(null);
+    setStatus('loading');
+
     const fallback = () => {
       const r = getRateRange(category, isHourly);
       return { min: r.min, max: r.max, reason: t('ps_market_fallback'), confidence: 'low' };
     };
-    // ── ONE NUMBER, AND ONLY WHEN IT IS FINAL ───────────────────────────────
-    // This used to show the category's market range instantly and then replace
-    // it with the tailored figure a few seconds later. Two answers in a row read
-    // as the recommendation changing its mind, and the first one was written for
-    // text that had already moved on. Nothing is shown until the calculation for
-    // THIS text has finished.
-    setResult(null);
+
     const timer = setTimeout(async () => {
       try {
-        const res = await analyzePrice({
-          category, categoryLabel, estimatedTime, description, location, isHourly, distance, images, lang,
-          detailsText, requirementsText,
-        });
-        if (!cancelled) setResult(res || fallback());
+        const res = await analyzePrice(input);
+        if (cancelled) return;
+        if (res) {
+          setResult(res);
+          setStatus('ok');
+        } else if (compact) {
+          // The step-by-step form says what happened and offers another try,
+          // rather than presenting a market range as if it were a recommendation.
+          setStatus('error');
+        } else {
+          setResult(fallback());
+          setStatus('ok');
+        }
       } catch {
-        if (!cancelled) setResult(fallback());
+        if (cancelled) return;
+        if (compact) setStatus('error');
+        else { setResult(fallback()); setStatus('ok'); }
       }
-    }, 900);
+    }, compact ? 200 : 900);
 
     return () => { cancelled = true; clearTimeout(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signature, ready]);
+  }, [signature, ready, attempt]);
 
   const surface = {
     width: '100%',
@@ -114,19 +162,19 @@ export default function PriceSuggestion({ category, estimatedTime, description, 
   };
 
   // ── NOTHING UNTIL THERE IS SOMETHING TO CALCULATE ────────────────────────
-  // The card used to open before the description existed, offering to recommend
-  // a price for a task nobody had described yet. It now appears only once there
-  // is a description (or the category's own answers) to calculate from.
+  // Offering to recommend a price for a task nobody has described yet is a
+  // promise the app cannot keep. The card appears once there is something real
+  // to read: a description, photos, or the category's own answers.
   if (!ready) return null;
 
   // ── STATE 2 — ANALYSING ───────────────────────────────────────────────────
-  if (!result) {
+  if (status === 'loading') {
     return (
-      <div dir={isRTL ? 'rtl' : 'ltr'} style={surface}>
+      <div dir={isRTL ? 'rtl' : 'ltr'} style={{ ...surface, ...(compact ? { minHeight: 58 } : {}) }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <Sparkles size={13} color="var(--brand-primary)" style={{ flexShrink: 0 }} />
           <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-1)' }}>
-            {t('ps_title', 'המלצת מחיר AI')}
+            {compact ? t('ps_title_compact', 'המלצת AI למשימה שלך') : t('ps_title', 'המלצת מחיר AI')}
           </span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 5 }}>
@@ -134,6 +182,37 @@ export default function PriceSuggestion({ category, estimatedTime, description, 
           <span style={{ fontSize: 12, color: 'var(--text-2)', fontWeight: 400 }}>
             {t('ps_analyzing_short', 'מנתחים את פרטי המשימה שלך…')}
           </span>
+        </div>
+      </div>
+    );
+  }
+
+  // ── STATE 2b — COULD NOT CALCULATE (step-by-step form only) ──────────────
+  if (status === 'error') {
+    return (
+      <div dir={isRTL ? 'rtl' : 'ltr'} style={{ ...surface, minHeight: 58 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <Sparkles size={13} color="var(--text-3)" style={{ flexShrink: 0 }} />
+          <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-1)' }}>
+            {t('ps_title_compact', 'המלצת AI למשימה שלך')}
+          </span>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 5 }}>
+          <span style={{ fontSize: 12, color: 'var(--text-2)' }}>
+            {t('ps_error', 'לא הצלחנו לחשב המלצה כרגע')}
+          </span>
+          <button
+            type="button"
+            onClick={() => { setStatus('loading'); setAttempt(a => a + 1); }}
+            style={{
+              display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0,
+              background: 'none', border: 'none', padding: '4px 2px', cursor: 'pointer',
+              fontSize: 12.5, fontWeight: 800, color: 'var(--brand-primary)',
+              minHeight: 'unset', minWidth: 'unset',
+            }}
+          >
+            <RefreshCw size={12} /> {t('ps_retry', 'נסה שוב')}
+          </button>
         </div>
       </div>
     );
@@ -150,13 +229,6 @@ export default function PriceSuggestion({ category, estimatedTime, description, 
 
   const conf = CONFIDENCE_STYLE[result.confidence] || CONFIDENCE_STYLE.low;
   // ── A MATERIALS LINE ONLY WHEN THERE ARE MATERIALS ────────────────────────
-  // The model used to answer the materials field even when the answer was
-  // "nothing special is needed", and the card printed it: a line telling the
-  // publisher that a task they never mentioned materials for needs no
-  // materials reads as noise, and on a job that frightens people ("why is it
-  // talking about materials?") it reads as a warning. A line is shown only
-  // when there is a real cost behind it, and a negation that slips through is
-  // dropped rather than displayed.
   const materialsText = String(result.materials || '').trim();
   const hasMaterials = Number(result.materials_cost_max) > 0
     && materialsText.length > 0
@@ -164,6 +236,66 @@ export default function PriceSuggestion({ category, estimatedTime, description, 
   const hasAnalysis = !!(result.identified || result.requiredWork || hasMaterials);
   const Chevron = isRTL ? ChevronLeft : ChevronRight;
   const suffix = isHourly ? t('ps_hourly_suffix') : '';
+
+  const accept = () => {
+    onAccept(amount);
+    setApplied(true);
+    // The publisher took the recommendation — the mid-funnel signal that the
+    // price assistant actually changed a decision.
+    trackEvent('ai_price_recommendation_used', {}, { dedupeKey: 'ai-price' });
+  };
+
+  // ── THE STEP-BY-STEP FORM: figure, range, one action ─────────────────────
+  if (compact) {
+    return (
+      <div dir={isRTL ? 'rtl' : 'ltr'} style={{ marginBottom: 4 }}>
+        <div style={{
+          display: 'flex', alignItems: 'center', gap: 4, marginBottom: 6,
+          fontSize: 11.5, fontWeight: 700, color: 'var(--text-3)',
+        }}>
+          <Sparkles size={12} color="var(--brand-primary)" />
+          {t('ps_title_compact', 'המלצת AI למשימה שלך')}
+        </div>
+
+        <button
+          type="button"
+          onClick={accept}
+          style={{
+            width: '100%', textAlign: isRTL ? 'right' : 'left', cursor: 'pointer',
+            background: 'var(--brand-primary-light)',
+            border: '1px solid var(--border-2)',
+            borderRadius: 14, padding: '10px 13px',
+            display: 'flex', alignItems: 'center', gap: 10,
+            minHeight: 'unset', WebkitTapHighlightColor: 'transparent',
+          }}
+        >
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div dir="ltr" style={{
+              fontSize: 24, fontWeight: 900, color: 'var(--brand-primary)',
+              letterSpacing: -0.6, lineHeight: 1.1,
+              textAlign: isRTL ? 'right' : 'left',
+            }}>
+              ₪{amount}{suffix}
+            </div>
+            <div style={{ fontSize: 11.5, color: 'var(--text-2)', fontWeight: 500, marginTop: 2 }}>
+              {t('ps_range_label', 'טווח מחירים משוער')}:{' '}
+              <span dir="ltr" style={{ fontWeight: 700, color: 'var(--text-1)' }}>{low}–{high} ₪{suffix}</span>
+            </div>
+          </div>
+          <span style={{
+            display: 'flex', alignItems: 'center', gap: 3, flexShrink: 0,
+            fontSize: 12.5, fontWeight: 800,
+            color: applied ? 'var(--color-success)' : 'var(--brand-primary)',
+          }}>
+            {applied
+              ? <><Check size={14} /> {t('ps_price_updated', 'המחיר עודכן')}</>
+              : <>{t('ps_use', 'השתמש')} <Chevron size={14} /></>}
+          </span>
+        </button>
+      </div>
+    );
+  }
+
   const divider = <div style={{ height: 1, background: 'var(--border-2)', margin: '7px 0' }} />;
 
   return (
@@ -172,13 +304,7 @@ export default function PriceSuggestion({ category, estimatedTime, description, 
           element, so nothing inside needs its own control. */}
       <button
         type="button"
-        onClick={() => {
-          onAccept(amount);
-          setApplied(true);
-          // The publisher took the recommendation — the mid-funnel signal that
-          // the price assistant actually changed a decision.
-          trackEvent('ai_price_recommendation_used', {}, { dedupeKey: 'ai-price' });
-        }}
+        onClick={accept}
         style={{ ...surface, marginTop: 0, cursor: 'pointer', boxShadow: 'none', minHeight: 'unset', WebkitTapHighlightColor: 'transparent', display: 'block' }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>

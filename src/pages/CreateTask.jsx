@@ -43,11 +43,15 @@ import TaskChatInterface from '@/components/TaskChatInterface';
 
 import { useJobaSettings } from '@/hooks/useJobaSettings';
 import { isTaskFormFieldOn, taskFormSectionOrder, TASK_FORM_SECTIONS } from '@/lib/taskFormFields';
-import PublishWizardNav from '@/components/publish/PublishWizardNav';
+import PublishWizardNav, { SliderBackButton } from '@/components/publish/PublishWizardNav';
 import SectionCard from '@/components/publish/SectionCard';
 import PublishRequirementsCard from '@/components/publish/PublishRequirementsCard';
 import PublishStoryCard from '@/components/publish/PublishStoryCard';
-import PublishStepIntro from '@/components/publish/PublishStepIntro';
+import PublishSliderHeader from '@/components/publish/PublishSliderHeader';
+import SliderStage from '@/components/publish/SliderStage';
+import PriceSection from '@/components/publish/PriceSection';
+import CategoryServiceSelector from '@/components/CategoryServiceSelector';
+import usePricePrefetch from '@/hooks/usePricePrefetch';
 import PublishHelpVideo from '@/components/publish/PublishHelpVideo';
 import { showPermissionPopup } from '@/lib/permissionPopup';
 import PublishMediaUploader from '@/components/publish/PublishMediaUploader';
@@ -641,6 +645,26 @@ export default function CreateTask() {
   // task itself, and the form is one screen shorter.
   const wizardTotal = Math.max(1, wizardSectionKeys.length);
   const wizardKey = wizardSectionKeys[stepIdx] || null;
+
+  // ── THE PRICE RECOMMENDATION IS WORKED OUT BEFORE ITS SCREEN OPENS ────────
+  // The calculation used to start when the price card appeared, so the publisher
+  // reached "how much do you want to pay?" and the answer for the task they had
+  // just described began loading at that instant. Every detail it needs is known
+  // on the earlier steps, so it is calculated there and read back from the same
+  // cache when the card opens — keyed on the details themselves, never per
+  // keystroke, and never able to change the price the publisher typed.
+  usePricePrefetch({
+    enabled: isSliderForm && !isEditMode && !!form.category && String(form.description || '').trim().length >= 15,
+    category: form.category,
+    estimatedTime: form.estimated_time,
+    description: form.description,
+    location: form.city || form.location_name,
+    isHourly,
+    distance: moveDistance,
+    images: form.images,
+    detailsText: extraFieldsText,
+    requirementsText,
+  });
 
   const wizardScrollRef = useRef(null);
   // A new step starts at the top: the previous step's scroll position would
@@ -1612,8 +1636,23 @@ export default function CreateTask() {
           onPublish={() => { setShowPreview(false); handleSubmit(); }}
         />
       )}
-      {/* Sticky header + progress bar combined */}
-      {(() => {
+      {/* ── THE STEP-BY-STEP FORM'S HEADER ────────────────────────────────
+          One question, one thin progress line, and the way out. The dark band
+          with the form title, the subtitle, the worker pill and the percentage
+          is the LONG form's header and stays exactly as it was. */}
+      {isSliderForm && (
+        <PublishSliderHeader
+          stepKey={wizardKey}
+          fieldOn={fieldOn}
+          hasCategory={!!form.category}
+          step={stepIdx}
+          total={wizardTotal}
+          onClose={closeForm}
+          category={form.category}
+          city={form.city}
+        />
+      )}
+      {!isSliderForm && (() => {
         // Measured against the fields the admin actually kept — including the
         // phone, which used to be missing from this count and let the bar read
         // 100% while the form still refused to publish.
@@ -1722,15 +1761,6 @@ export default function CreateTask() {
       <PublishHelpVideo />
 
       <div ref={wizardScrollRef} className="px-4 pt-4 space-y-5" style={{ flex: 1, minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain', paddingBottom: 20 }}>
-        {/* What THIS step is asking, in the publisher's own question — not the
-            field's internal name. Re-keyed on the step so it animates in with
-            the content it belongs to. */}
-        {isSliderForm && (
-          <div key={stepIdx} className="j-step-in">
-            <PublishStepIntro stepKey={wizardKey} fieldOn={fieldOn} />
-          </div>
-        )}
-
         {/* Draft restore indicator */}
         {!isRepost && !isEditMode && form.title && (
           <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 14, padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -1774,6 +1804,22 @@ export default function CreateTask() {
         {void (sections.category_form = (<>
         {fieldOn('category_form') && (
         <div ref={fieldRefs.categoryForm} style={errors.categoryForm ? { borderRadius: 18, outline: '2px solid #ef4444', outlineOffset: 4 } : undefined}>
+          {/* ── A STEP THAT CANNOT BE EMPTY ────────────────────────────────
+              This step asks the chosen service's own extra questions. Before a
+              service is chosen it has nothing to ask, so it rendered its title
+              over an empty screen — the one step a visitor could not answer. It
+              now asks the question it is titled with: the same picker the
+              description step uses, writing the same choice. */}
+          {!form.category && (
+            <div style={{ marginBottom: 4 }}>
+              <CategoryServiceSelector
+                value={form.category}
+                onRootChange={setRootKey}
+                resolveRoot={serviceForRoot}
+                onChange={handleCategoryPick}
+              />
+            </div>
+          )}
           <SelectedCategoryForm
             key={form.category}
             category={form.category}
@@ -1795,7 +1841,10 @@ export default function CreateTask() {
         {fieldOn('description') && (
         <div ref={fieldRefs.description} style={errors.description ? { borderRadius: 18, outline: '2px solid #ef4444', outlineOffset: 4 } : undefined}>
         <SectionCard>
-          {/* The question, at the weight of a heading. */}
+          {/* The question, at the weight of a heading — in the LONG form only.
+              The step-by-step form asks it in its own header, so repeating it
+              here would be the same sentence twice on one screen. */}
+          {!isSliderForm && (<>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
             <Label className="j-pubhead" style={{ margin: 0 }}>{t('ct_describe_task')}</Label>
             <button
@@ -1821,6 +1870,7 @@ export default function CreateTask() {
               {t('ct_desc_ai_hint')}
             </div>
           )}
+          </>)}
           {recording && (
             <div style={{ background: '#fee2e2', borderRadius: 10, padding: '8px 12px', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--color-danger)', fontWeight: 700 }}>
               <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--color-danger)', display: 'inline-block' }} />
@@ -1957,6 +2007,7 @@ export default function CreateTask() {
         {void (sections.schedule = (
           (fieldOn('expiry') || fieldOn('urgency') || fieldOn('exact_datetime')) ? (
             <PublishScheduleCard
+              slider={isSliderForm}
               form={form}
               set={set}
               t={t}
@@ -1986,7 +2037,7 @@ export default function CreateTask() {
         {void (sections.location_name = (<>
         {fieldOn('location_name') && (
         <SectionCard>
-          <Label className="j-pubhead" style={{ display: 'block', marginBottom: 8 }}>{t('ct_location_req')}</Label>
+          {!isSliderForm && <Label className="j-pubhead" style={{ display: 'block', marginBottom: 8 }}>{t('ct_location_req')}</Label>}
           <div ref={fieldRefs.location_name}>
             <AddressAutocomplete
               value={form.location_name}
@@ -2079,6 +2130,7 @@ export default function CreateTask() {
         {void (sections.verification = (<>
         {fieldOn('verification') && (
         <SectionCard>
+          {!isSliderForm && (<>
           <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 4 }}>
             <ShieldCheck size={14} color="var(--color-success)" strokeWidth={1.8} />
             <Label className="j-pubhead" style={{ margin: 0 }}>{t('ct_worker_verify')}</Label>
@@ -2086,6 +2138,7 @@ export default function CreateTask() {
           <div style={{ fontSize: 11, color: 'var(--text-3)', marginBottom: 10, lineHeight: 1.5 }}>
             {t('ct_verify_help')}
           </div>
+          </>)}
           <div style={{ display: 'flex', gap: 8 }}>
             <button
               type="button"
@@ -2125,179 +2178,42 @@ export default function CreateTask() {
 
         </>))}
 
-        {/* Price — moved here from above, just before payment */}
+        {/* Price — the budget question, in the form each style asks it */}
         {void (sections.price = (<>
         {fieldOn('price') && (
         <div ref={fieldRefs.price}>
-        <SectionCard>
-          {isHourly ? (
-            <>
-              <Label className="j-pubhead" style={{ display: 'block', marginBottom: 8 }}>{t('ct_price_hour')}</Label>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
-                <div>
-                  <Input type="text" inputMode="numeric" pattern="[0-9]*" placeholder="50"
-                    value={form.hourly_rate}
-                    onChange={e => { if (hasActiveApplications) return; const v = e.target.value.replace(/[^0-9]/g, ''); updateHourly('hourly_rate', v); setErrors(p => ({...p, price: false})); }}
-                    disabled={hasActiveApplications}
-                    style={{ background: 'var(--input-bg)', border: `1px solid ${errors.price ? '#ef4444' : 'var(--border-1)'}`, borderRadius: 12, height: 48, fontSize: 18, fontWeight: 600, opacity: hasActiveApplications ? 0.5 : 1 }}
-                  />
-                  <p style={{ fontSize: 10, color: 'var(--text-3)', marginTop: 4, fontWeight: 600 }}>{t('ct_per_hour')}</p>
-                </div>
-                <div>
-                  {scheduleDriven ? (
-                    <div style={{ height: 48, borderRadius: 12, border: '1.5px solid #bbf7d0', background: 'linear-gradient(135deg,#f0fdf4,#dcfce7)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, fontWeight: 800, color: '#166534' }}>
-                      {formatDuration(scheduleMinutes)}
-                    </div>
-                  ) : (
-                    <Input type="text" inputMode="decimal" pattern="[0-9.]*" placeholder="3"
-                      value={form.hours}
-                      onChange={e => { if (hasActiveApplications) return; const v = e.target.value.replace(/[^0-9.]/g, ''); updateHourly('hours', v); setErrors(p => ({...p, price: false})); }}
-                      disabled={hasActiveApplications}
-                      style={{ background: 'var(--input-bg)', border: `1px solid ${errors.price ? '#ef4444' : 'var(--border-1)'}`, borderRadius: 12, height: 48, fontSize: 18, fontWeight: 600, opacity: hasActiveApplications ? 0.5 : 1 }}
-                    />
-                  )}
-                  <p style={{ fontSize: 10, color: 'var(--text-3)', marginTop: 4, fontWeight: 600 }}>{scheduleDriven ? t('ct_from_schedule') : t('ct_num_hours')}</p>
-                </div>
-              </div>
-              {form.hourly_rate && form.hours ? (
-                scheduleDriven ? (
-                  <div style={{ background: 'linear-gradient(135deg,#f0fdf4,#dcfce7)', border: '1px solid #bbf7d0', borderRadius: 12, padding: '12px 14px', marginBottom: 8 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                      <span style={{ fontSize: 11, color: 'var(--color-success)', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 4 }}>{t('ct_auto_calc')}</span>
-                      <span style={{ fontSize: 11, color: '#166534', fontWeight: 600 }}>{scheduleMinutes < 60 ? formatDuration(scheduleMinutes) : `₪${form.hourly_rate} לשעה · ${formatDuration(scheduleMinutes)}`}</span>
-                    </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 8, borderTop: '1px solid #bbf7d0' }}>
-                      <span style={{ fontSize: 14.5, color: '#166534', fontWeight: 800 }}>{t('ct_total')}</span>
-                      <span style={{ fontSize: 22, fontWeight: 900, color: '#059669' }}>₪{Math.round((Number(form.hourly_rate) || 0) * (parseFloat(form.hours) || 0))}</span>
-                    </div>
-                  </div>
-                ) : (
-                  <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 12, padding: '10px 14px', marginBottom: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: 14.5, color: '#166534', fontWeight: 800 }}>{t('ct_total')}</span>
-                    <span style={{ fontSize: 22, fontWeight: 900, color: '#059669' }}>₪{Math.round((Number(form.hourly_rate) || 0) * (parseFloat(form.hours) || 0))}</span>
-                  </div>
-                )
-              ) : (
-                /* Guidance, not a warning. This was an orange banner with a
-                   frame and a fill, which read as an error on a screen where
-                   nothing had gone wrong yet — the publisher had simply not
-                   finished typing. It is now the same quiet grey line every
-                   other explanation in the form uses, in every category. */
-                <p style={{ color: 'var(--text-3)', marginTop: 2, marginBottom: 8 }}>
-                  {scheduleDriven ? t('ct_enter_rate') : t('ct_enter_rate_hours')}
-                </p>
-              )}
-            </>
-          ) : (
-            <>
-              {/* ── THE BUDGET ────────────────────────────────────────────────
-                  The label asks the question the publisher is actually answering
-                  — what is your budget — instead of naming the field. The shekel
-                  then sits INSIDE the field, on the side the digits do not
-                  occupy, so the eye lands on the number and the currency is
-                  context rather than a second thing to read.
-
-                  `insetInlineEnd` / `paddingInlineEnd` rather than left/right:
-                  the symbol must always take the side the number is NOT on, so
-                  it follows the writing direction instead of being pinned to a
-                  screen edge. */}
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
-                <Label className="j-pubhead" style={{ margin: 0 }}>
-                  {t('price_label')} *
-                </Label>
-                <button
-                  type="button"
-                  onClick={() => setShowPriceHelp(v => !v)}
-                  aria-label={t('ct_price_note')}
-                  aria-expanded={showPriceHelp}
-                  className="j-icon-btn"
-                  style={{
-                    background: 'none', border: 'none', padding: 0, cursor: 'pointer',
-                    display: 'flex', alignItems: 'center', color: 'var(--text-3)',
-                  }}
-                >
-                  <HelpCircle size={17} />
-                </button>
-              </div>
-              {showPriceHelp && (
-                <div style={{
-                  background: 'var(--surface-3)', border: '1px solid var(--border-1)',
-                  borderRadius: 12, padding: '10px 12px', marginBottom: 8,
-                  fontSize: 12, color: 'var(--text-2)', fontWeight: 600, lineHeight: 1.55,
-                }}>
-                  {t('ct_budget_explain')} {t('ct_price_note')}
-                </div>
-              )}
-              <div style={{ position: 'relative', marginBottom: 8 }}>
-                {/* No number in the field: a grey "100" read as a price the app
-                    had already chosen. The ₪ sits at the end of the field. */}
-                <Input type="text" inputMode="numeric" pattern="[0-9]*" placeholder=""
-                  value={form.price}
-                  onChange={e => { if (hasActiveApplications) return; const v = e.target.value.replace(/[^0-9]/g, ''); set('price', v); setErrors(p => ({...p, price: false})); }}
-                  disabled={hasActiveApplications}
-                  style={{ background: 'var(--input-bg)', border: `1px solid ${errors.price ? '#ef4444' : 'var(--border-1)'}`, borderRadius: 12, height: 48, fontSize: 18, fontWeight: 600, paddingInlineEnd: 40, opacity: hasActiveApplications ? 0.5 : 1, boxShadow: 'none' }}
-                />
-                <span
-                  aria-hidden="true"
-                  style={{
-                    position: 'absolute', insetInlineEnd: 14, top: '50%', transform: 'translateY(-50%)',
-                    fontSize: 17, fontWeight: 700, color: 'var(--text-3)', pointerEvents: 'none',
-                  }}
-                >
-                  ₪
-                </span>
-              </div>
-            </>
+        <PriceSection
+          slider={isSliderForm}
+          form={form}
+          set={set}
+          t={t}
+          isHourly={isHourly}
+          errors={errors}
+          clearError={() => setErrors(p => ({ ...p, price: false }))}
+          hasActiveApplications={hasActiveApplications}
+          updateHourly={updateHourly}
+          scheduleDriven={scheduleDriven}
+          scheduleMinutes={scheduleMinutes}
+          formatDuration={formatDuration}
+          showPriceHelp={showPriceHelp}
+          onTogglePriceHelp={() => setShowPriceHelp(v => !v)}
+          fieldOn={fieldOn}
+          suggestion={(
+            <PriceSuggestion
+              category={form.category}
+              estimatedTime={form.estimated_time}
+              description={form.description}
+              location={form.city || form.location_name}
+              isHourly={isHourly}
+              distance={moveDistance}
+              images={form.images}
+              detailsText={extraFieldsText}
+              requirementsText={requirementsText}
+              variant={isSliderForm ? 'slider' : 'default'}
+              onAccept={p => { if (isHourly) { updateHourly('hourly_rate', String(p)); } else { set('price', String(p)); setErrors(prev => ({...prev, price: false})); } }}
+            />
           )}
-          {hasActiveApplications && <p style={{ fontSize: 12, color: 'var(--color-danger)', marginBottom: 6 }}>{t('ct_price_locked')}</p>}
-          {errors.price && <p style={{ fontSize: 11, color: '#ef4444', marginBottom: 6 }}>{t('ct_required')}</p>}
-          {/* The "nothing is charged now" reassurance lives ONCE, in the bar
-              above the publish button, where it is read at the moment it
-              matters. Repeating it here only added a second green line between
-              the field and the suggestion. */}
-          <PriceSuggestion
-            category={form.category}
-            estimatedTime={form.estimated_time}
-            description={form.description}
-            location={form.city || form.location_name}
-            isHourly={isHourly}
-            distance={moveDistance}
-            images={form.images}
-            detailsText={extraFieldsText}
-            requirementsText={requirementsText}
-            onAccept={p => { if (isHourly) { updateHourly('hourly_rate', String(p)); } else { set('price', String(p)); setErrors(prev => ({...prev, price: false})); } }}
-          />
-
-          {/* Auto bump */}
-          {fieldOn('auto_bump') && (<>
-          <button type="button" onClick={() => set('auto_bump_enabled', !form.auto_bump_enabled)}
-            style={{ marginTop: 12, width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 14, textAlign: 'right', cursor: 'pointer', background: form.auto_bump_enabled ? '#fffbeb' : 'var(--surface-3)', border: `1px solid ${form.auto_bump_enabled ? '#fcd34d' : 'var(--border-1)'}` }}
-          >
-            <div style={{ width: 20, height: 20, borderRadius: 6, border: `2px solid ${form.auto_bump_enabled ? '#f59e0b' : '#cbd5e1'}`, background: form.auto_bump_enabled ? '#f59e0b' : 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-              {form.auto_bump_enabled && <span style={{ color: 'var(--brand-btn-primary-text, white)', fontSize: 11 }}>✓</span>}
-            </div>
-            <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--text-1)' }}>{t('ct_bump_title')}</div>
-              <div style={{ fontSize: 12.5, color: 'var(--pub-muted)', marginTop: 2, lineHeight: 1.45, fontWeight: 400 }}>{t('ct_bump_desc')}</div>
-            </div>
-          </button>
-          {form.auto_bump_enabled && (
-            <div style={{ marginTop: 10, padding: '12px 14px', background: '#fffbeb', border: '1px solid #fcd34d', borderRadius: 14 }}>
-              <Label className="text-sm font-semibold block" style={{ color: '#92400e', marginBottom: 4 }}>{isHourly ? t('ct_max_price_total') : t('ct_max_price')}</Label>
-              <div style={{ fontSize: 11, color: '#b45309', marginBottom: 8, lineHeight: 1.4 }}>{isHourly ? t('ct_bump_help_hourly', { price: form.price || '?' }) : t('ct_bump_help', { price: form.price || '?' })}</div>
-              <Input type="text" inputMode="numeric" pattern="[0-9]*" placeholder="250"
-                value={form.max_price}
-                onChange={e => set('max_price', e.target.value.replace(/[^0-9]/g, ''))}
-                style={{ background: 'white', border: `1.5px solid ${form.max_price && Number(form.max_price) <= Number(form.price) ? '#ef4444' : '#fcd34d'}`, borderRadius: 12, height: 44, fontSize: 16, fontWeight: 700 }}
-              />
-              {form.max_price && Number(form.max_price) <= Number(form.price) && (
-                <p style={{ fontSize: 12, color: '#ef4444', marginTop: 6, fontWeight: 700 }}>{t('ct_bump_err', { price: form.price })}</p>
-              )}
-            </div>
-          )}
-          </>)}
-        </SectionCard>
-
+        />
         </div>
         )}
 
@@ -2308,6 +2224,7 @@ export default function CreateTask() {
         {fieldOn('payment_method') && (
         <div ref={fieldRefs.payment_method}>
         <SectionCard>
+        {!isSliderForm && (
         <div style={{ marginBottom: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 4 }}>
             <CreditCard size={14} color="var(--text-3)" strokeWidth={1.8} />
@@ -2317,6 +2234,7 @@ export default function CreateTask() {
             {t('ct_pay_note')}
           </div>
         </div>
+        )}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 7 }}>
           {PAYMENT_METHODS.map(pm => (
             <button key={pm.value} onClick={() => { set('payment_method', form.payment_method === pm.value ? '' : pm.value); setErrors(p => ({...p, payment_method: false})); }}
@@ -2337,6 +2255,7 @@ export default function CreateTask() {
         {fieldOn('contactPhone') && (
         <div ref={fieldRefs.contactPhone}>
         <SectionCard>
+          {!isSliderForm && (<>
           <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 4 }}>
             <Phone size={14} color={errors.contactPhone ? '#ef4444' : 'var(--text-3)'} strokeWidth={1.8} />
             <Label className="j-pubhead" style={{ margin: 0, color: errors.contactPhone ? '#ef4444' : 'var(--text-1)' }}>{t('ct_contact')}</Label>
@@ -2344,6 +2263,7 @@ export default function CreateTask() {
           <div style={{ fontSize: 12, color: 'var(--pub-muted)', marginBottom: 8, lineHeight: 1.5, fontWeight: 400 }}>
             {t('ct_contact_help')}
           </div>
+          </>)}
           <Input
             type="tel"
             inputMode="tel"
@@ -2380,10 +2300,11 @@ export default function CreateTask() {
             Every section registered itself above; this is what actually renders
             them, so moving a section in the dashboard moves it here. */}
         {isSliderForm
-          ? (() => {
-              const node = wizardKey ? sections[wizardKey] : null;
-              return node ? <div key={wizardKey} className="j-step-in">{node}</div> : null;
-            })()
+          ? (
+            <SliderStage step={stepIdx} isRTL={isRTL}>
+              {wizardKey ? sections[wizardKey] : null}
+            </SliderStage>
+          )
           : sectionOrder.map(key => (sections[key] ? <React.Fragment key={key}>{sections[key]}</React.Fragment> : null))}
 
       </div>
@@ -2431,30 +2352,36 @@ export default function CreateTask() {
               </button>
             )}
           </div>
-          <button
-            onClick={handleSubmit}
-            disabled={loading}
-            className="btn-tap"
-            style={{
-              width: '100%', height: 52, borderRadius: 14, fontSize: 16, fontWeight: 700,
-              color: 'var(--brand-btn-primary-text, white)', border: 'none',
-              cursor: loading ? 'not-allowed' : 'pointer',
-              background: 'linear-gradient(135deg, var(--brand-btn-primary-bg, var(--brand-primary)), var(--brand-btn-primary-bg, var(--brand-primary-dark)))',
-              boxShadow: '0 3px 10px rgba(26,111,212,0.16)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-              WebkitTapHighlightColor: 'transparent',
-              // The nudge after a sign-in lands on the BUTTON itself. Tinting the
-              // whole bar only said "something in this strip", while the one thing
-              // that finishes the task is this button.
-              ...(publishHighlight ? { animation: 'newTaskGlow 1.4s ease-in-out 4' } : {}),
-            }}
-          >
-            {loading
-              ? <><Loader2 size={19} className="animate-spin" /> {t('publishing_btn')}</>
-              : isEditMode
-                ? <><Save size={18} />{isRepostMode ? t('save_and_repost') : t('save_changes')}</>
-                : <><Zap size={18} />{t('publish_new_task')}</>}
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            {/* The way back keeps its exact place on the last step too: the same
+                button, in the same slot, right beside the action — so stepping
+                back from the price screen is as easy as from any other. */}
+            {isSliderForm && stepIdx > 0 && <SliderBackButton onClick={() => setStepIdx(i => Math.max(0, i - 1))} />}
+            <button
+              onClick={handleSubmit}
+              disabled={loading}
+              className="btn-tap"
+              style={{
+                width: '100%', flex: 1, height: 52, borderRadius: 14, fontSize: 16, fontWeight: 700,
+                color: 'var(--brand-btn-primary-text, white)', border: 'none',
+                cursor: loading ? 'not-allowed' : 'pointer',
+                background: 'linear-gradient(135deg, var(--brand-btn-primary-bg, var(--brand-primary)), var(--brand-btn-primary-bg, var(--brand-primary-dark)))',
+                boxShadow: '0 3px 10px rgba(26,111,212,0.16)',
+                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+                WebkitTapHighlightColor: 'transparent',
+                // The nudge after a sign-in lands on the BUTTON itself. Tinting the
+                // whole bar only said "something in this strip", while the one thing
+                // that finishes the task is this button.
+                ...(publishHighlight ? { animation: 'newTaskGlow 1.4s ease-in-out 4' } : {}),
+              }}
+            >
+              {loading
+                ? <><Loader2 size={19} className="animate-spin" /> {t('publishing_btn')}</>
+                : isEditMode
+                  ? <><Save size={18} />{isRepostMode ? t('save_and_repost') : t('save_changes')}</>
+                  : <><Zap size={18} />{isSliderForm ? 'פרסם משימה בחינם' : t('publish_new_task')}</>}
+            </button>
+          </div>
         </div>
       )}
 

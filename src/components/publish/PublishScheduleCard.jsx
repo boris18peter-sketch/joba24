@@ -27,6 +27,7 @@ import { EXPIRY_OPTIONS, URGENCY_TAGS, toLocalDatetimeInput } from '@/lib/publis
 export default function PublishScheduleCard({
   form, set, t, fieldOn,
   hasScheduleField, scheduleMinutes, scheduleSlots, formatDuration,
+  slider = false,
 }) {
   const anyQuestion = fieldOn('expiry') || fieldOn('urgency') || fieldOn('exact_datetime');
   if (!anyQuestion) return null;
@@ -42,9 +43,13 @@ export default function PublishScheduleCard({
     <SectionCard>
       {fieldOn('expiry') && (
         <div>
-          <Label className="j-pubhead" style={{ display: 'flex', alignItems: 'center', gap: 6, margin: 0, marginBottom: 8 }}>
-            <Clock size={16} /> {t('ct_expiry')}
-          </Label>
+          {/* In the step-by-step form the step's own header asks the question, so
+              the card holds only the answers. */}
+          {!slider && (
+            <Label className="j-pubhead" style={{ display: 'flex', alignItems: 'center', gap: 6, margin: 0, marginBottom: 8 }}>
+              <Clock size={16} /> {t('ct_expiry')}
+            </Label>
+          )}
           <div style={panel}>
             <SelectionSheet
               value={form.expiry_hours === null ? 'null' : String(form.expiry_hours)}
@@ -67,7 +72,7 @@ export default function PublishScheduleCard({
         <div style={{ marginTop: fieldOn('expiry') ? 18 : 0 }}>
           {/* The question is this step's heading, so it sits on the page with the
               form's other headings — the panel holds only the answers. */}
-          <div className="j-pubhead" style={{ marginBottom: 8 }}>{t('ct_when_worker')}</div>
+          {!slider && <div className="j-pubhead" style={{ marginBottom: 8 }}>{t('ct_when_worker')}</div>}
           {/* Two columns, two rows, four short answers. The selected one is the
               brand's own blue rather than four different accent colours: four
               unrelated hues turned a simple question into a colour-coded quiz. */}
@@ -101,10 +106,12 @@ export default function PublishScheduleCard({
           table, which would ask the same thing twice. */}
       {fieldOn('exact_datetime') && !hasScheduleField && (
         <div style={{ marginTop: 18 }}>
-          <div className="j-pubhead" style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
-            <Calendar size={16} color="var(--text-2)" strokeWidth={1.8} />
-            <span>{t('ct_exact_dt')}</span>
-          </div>
+          {!slider && (
+            <div className="j-pubhead" style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
+              <Calendar size={16} color="var(--text-2)" strokeWidth={1.8} />
+              <span>{t('ct_exact_dt')}</span>
+            </div>
+          )}
           <div style={panel}>
             <div style={{ display: 'flex', gap: 8 }}>
               <input
