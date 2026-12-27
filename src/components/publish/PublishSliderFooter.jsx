@@ -1,0 +1,147 @@
+import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
+import SliderWorkerGroup from '@/components/publish/SliderWorkerGroup';
+
+const H = 56;
+
+/**
+ * PublishSliderFooter — the one action bar, on every step of the form.
+ *
+ * ── THE SAME BAR FROM THE FIRST SCREEN TO THE LAST ─────────────────────────
+ * This used to be two different bars: a nav bar between steps, and a separate
+ * publish bar that replaced it on the final one. The buttons therefore changed
+ * height, changed padding and had to be looked for again on the last screen —
+ * the one moment they matter most. It is now ONE bar with ONE geometry: a 56px
+ * primary action and a 56×56 back button, in the same place on all of them. The
+ * primary action only changes what it DOES — next, or publish.
+ *
+ * The back button's slot is reserved even on the first step, where there is
+ * nothing to go back to, so the primary button never changes width as the
+ * publisher moves through the form.
+ *
+ * ── THE FACES SIT ABOVE THE BUTTONS, ALWAYS ────────────────────────────────
+ * The stack of matching professionals has a fixed band at the top of the footer,
+ * so it is in the same place on every step and its arrival never nudges the
+ * actions below it.
+ *
+ * The bar keeps the iPhone home-indicator inset, so nothing is ever under it.
+ */
+export default function PublishSliderFooter({
+  step, isLast, canNext, missing,
+  onBack, onNext,
+  onPublish, publishing, publishingLabel, publishLabel, publishIcon, highlight,
+  isEditMode, onPreview, previewLabel, noPayLabel,
+  category, city,
+}) {
+  const primaryEnabled = isLast ? !publishing : !!canNext;
+
+  const label = isLast
+    ? (publishing ? (publishingLabel || 'מפרסם…') : publishLabel)
+    : step === 0 ? 'בואו נתחיל' : 'לשלב הבא';
+
+  return (
+    <div style={{
+      flexShrink: 0,
+      background: 'var(--pub-bg)',
+      borderTop: '1px solid var(--pub-border)',
+      padding: '0 24px max(10px, env(safe-area-inset-bottom))',
+    }}>
+      <SliderWorkerGroup category={category} city={city} />
+
+      {isLast ? (
+        // Two quiet things beside the action, and neither takes height from it:
+        // the reassurance that publishing costs nothing today, and the way to
+        // look the task over first.
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <span style={{
+            display: 'flex', alignItems: 'center', gap: 5,
+            fontSize: 12, fontWeight: 600, color: 'var(--color-success)', lineHeight: 1.3,
+          }}>
+            <span style={{
+              width: 6, height: 6, borderRadius: '50%', flexShrink: 0,
+              background: 'var(--color-success)',
+            }} />
+            {noPayLabel}
+          </span>
+          {!isEditMode && onPreview && (
+            <button
+              type="button"
+              onClick={onPreview}
+              style={{
+                background: 'none', border: 'none', padding: '0 4px', minHeight: 34,
+                cursor: 'pointer', color: 'var(--brand-primary)',
+                fontSize: 13, fontWeight: 700, flexShrink: 0,
+                WebkitTapHighlightColor: 'transparent',
+              }}
+            >
+              {previewLabel}
+            </button>
+          )}
+        </div>
+      ) : (!canNext && missing ? (
+        // A greyed button with no reason is the fastest way to make someone
+        // think the app is broken.
+        <div style={{
+          textAlign: 'center', fontSize: 12.5, fontWeight: 600,
+          color: 'var(--text-3)', marginBottom: 6, lineHeight: 1.35,
+        }}>
+          כדי להמשיך צריך: {missing}
+        </div>
+      ) : null)}
+
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        {step > 0 ? (
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label="חזרה לשלב הקודם"
+            style={{
+              width: H, height: H, flexShrink: 0, cursor: 'pointer',
+              borderRadius: 14,
+              background: 'var(--surface-2)',
+              border: '1px solid var(--border-1)',
+              color: 'var(--text-2)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              padding: 0, WebkitTapHighlightColor: 'transparent',
+            }}
+          >
+            <ChevronRight size={24} strokeWidth={2.4} />
+          </button>
+        ) : (
+          // The slot, kept empty: the primary button keeps its width and its
+          // position from the very first screen.
+          <div style={{ width: H, height: H, flexShrink: 0 }} aria-hidden="true" />
+        )}
+
+        <button
+          type="button"
+          onClick={isLast ? onPublish : onNext}
+          disabled={!primaryEnabled}
+          style={{
+            flex: 1, height: H, borderRadius: 14, border: 'none',
+            fontSize: 16.5, fontWeight: 800,
+            cursor: primaryEnabled ? 'pointer' : 'not-allowed',
+            // A disabled action keeps its place so the bar never jumps, but
+            // stops looking like the thing to press.
+            background: primaryEnabled
+              ? 'linear-gradient(135deg, var(--brand-btn-primary-bg, var(--brand-primary)), var(--brand-btn-primary-bg, var(--brand-primary-dark)))'
+              : 'var(--surface-3)',
+            color: primaryEnabled ? 'var(--brand-btn-primary-text, #ffffff)' : 'var(--text-3)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7,
+            WebkitTapHighlightColor: 'transparent',
+            // The nudge after a sign-in belongs to the button that finishes the
+            // task, never to the one that merely moves to the next step.
+            ...(highlight && isLast ? { animation: 'newTaskGlow 1.4s ease-in-out 4' } : {}),
+          }}
+        >
+          {publishing && isLast ? (
+            <><Loader2 size={19} className="animate-spin" /> {label}</>
+          ) : isLast ? (
+            <>{publishIcon}{label}</>
+          ) : (
+            <>{label} <ChevronLeft size={19} strokeWidth={2.6} /></>
+          )}
+        </button>
+      </div>
+    </div>
+  );
+}

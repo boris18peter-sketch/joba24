@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { useWorkerPool } from '@/hooks/useWorkerPool';
 import { useBrandCategories } from '@/lib/brand/brandCategories';
-import { countWorkers } from '@/lib/workerCounts';
+import { matchingWorkers } from '@/lib/workerCounts';
 import { useAuth } from '@/lib/AuthContext';
 
 /**
@@ -53,13 +53,16 @@ export function useWorkerStats(category, city) {
   const hasCategory = !!category;
   const hasCity = !!city;
 
-  const count = useMemo(
-    () => countWorkers(me?.id ? pool.filter((u) => u.id !== me.id) : pool, globalMap, {
+  // The matching professionals themselves, not only how many there are: the
+  // faces beside the count are drawn from this same list, so a number and a
+  // stack of avatars can never describe two different sets of people.
+  const workers = useMemo(
+    () => matchingWorkers(me?.id ? pool.filter((u) => u.id !== me.id) : pool, globalMap, {
       category: hasCategory ? category : null,
       city: hasCity ? city : null,
     }),
     [pool, globalMap, hasCategory, category, hasCity, city, me?.id]
   );
 
-  return { count, hasCategory, hasCity };
+  return { count: workers.length, hasCategory, hasCity, workers };
 }

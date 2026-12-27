@@ -174,7 +174,7 @@ export default function PriceSuggestion({
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <Sparkles size={13} color="var(--brand-primary)" style={{ flexShrink: 0 }} />
           <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-1)' }}>
-            {compact ? t('ps_title_compact', 'המלצת AI למשימה שלך') : t('ps_title', 'המלצת מחיר AI')}
+            {compact ? t('ps_title_compact', 'המלצת AI למחיר') : t('ps_title', 'המלצת מחיר AI')}
           </span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 5 }}>
@@ -245,53 +245,61 @@ export default function PriceSuggestion({
     trackEvent('ai_price_recommendation_used', {}, { dedupeKey: 'ai-price' });
   };
 
-  // ── THE STEP-BY-STEP FORM: figure, range, one action ─────────────────────
+  // ── THE STEP-BY-STEP FORM: a title, one figure, its range, one action ────
+  // The card ANSWERS the question the screen asks, so it leads with the number
+  // and closes with the one thing to press — and it is not itself a button any
+  // more. A whole card that also contained a button gave the same action two
+  // tap targets of different sizes; the figure is now read, and the button is
+  // pressed.
   if (compact) {
     return (
-      <div dir={isRTL ? 'rtl' : 'ltr'} style={{ marginBottom: 4 }}>
+      <div dir={isRTL ? 'rtl' : 'ltr'}>
         <div style={{
-          display: 'flex', alignItems: 'center', gap: 5, marginBottom: 8,
-          fontSize: 13, fontWeight: 800, color: 'var(--text-2)',
+          display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10,
+          fontSize: 14, fontWeight: 800, color: 'var(--text-1)',
         }}>
-          <Sparkles size={14} color="var(--brand-primary)" />
-          {t('ps_title_compact', 'המלצת AI למשימה שלך')}
+          <Sparkles size={16} color="var(--brand-primary)" />
+          {t('ps_title_compact', 'המלצת AI למחיר')}
         </div>
 
-        <button
-          type="button"
-          onClick={accept}
-          style={{
-            width: '100%', textAlign: isRTL ? 'right' : 'left', cursor: 'pointer',
-            background: 'var(--brand-primary-light)',
-            border: '1.5px solid var(--border-2)',
-            borderRadius: 16, padding: '15px 16px',
-            display: 'flex', alignItems: 'center', gap: 12,
-            minHeight: 'unset', WebkitTapHighlightColor: 'transparent',
-          }}
-        >
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div dir="ltr" style={{
-              fontSize: 32, fontWeight: 900, color: 'var(--brand-primary)',
-              letterSpacing: -1, lineHeight: 1.05,
-              textAlign: isRTL ? 'right' : 'left',
-            }}>
-              ₪{amount}{suffix}
-            </div>
-            <div style={{ fontSize: 13, color: 'var(--text-2)', fontWeight: 500, marginTop: 5 }}>
-              {t('ps_range_label', 'טווח מחירים משוער')}:{' '}
-              <span dir="ltr" style={{ fontWeight: 700, color: 'var(--text-1)' }}>{low}–{high} ₪{suffix}</span>
-            </div>
-          </div>
-          <span style={{
-            display: 'flex', alignItems: 'center', gap: 3, flexShrink: 0,
-            fontSize: 14, fontWeight: 800,
-            color: applied ? 'var(--color-success)' : 'var(--brand-primary)',
+        <div style={{
+          background: 'var(--brand-primary-light)',
+          border: '1px solid var(--border-2)',
+          borderRadius: 16,
+          padding: '16px 16px 14px',
+        }}>
+          <div dir="ltr" style={{
+            fontSize: 40, fontWeight: 900, color: 'var(--brand-primary)',
+            letterSpacing: -1.6, lineHeight: 1,
+            textAlign: isRTL ? 'right' : 'left',
           }}>
+            ₪{amount}{suffix}
+          </div>
+
+          <div style={{ fontSize: 13.5, color: 'var(--text-2)', fontWeight: 500, marginTop: 9 }}>
+            {t('ps_range_label', 'טווח מחירים משוער')}:{' '}
+            <span dir="ltr" style={{ fontWeight: 700, color: 'var(--text-1)' }}>{low}–{high} ₪{suffix}</span>
+          </div>
+
+          <button
+            type="button"
+            onClick={accept}
+            style={{
+              marginTop: 14, width: '100%', height: 48, borderRadius: 12,
+              border: applied ? '1px solid var(--color-success-border)' : 'none',
+              cursor: 'pointer',
+              background: applied ? 'var(--color-success-bg)' : 'var(--brand-primary)',
+              color: applied ? 'var(--color-success)' : 'var(--brand-btn-primary-text, #ffffff)',
+              fontSize: 15, fontWeight: 800,
+              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+              WebkitTapHighlightColor: 'transparent',
+            }}
+          >
             {applied
-              ? <><Check size={16} /> {t('ps_price_updated', 'המחיר עודכן')}</>
-              : <>{t('ps_use', 'השתמש')} <Chevron size={16} /></>}
-          </span>
-        </button>
+              ? <><Check size={17} strokeWidth={3} /> {t('ps_price_updated', 'המחיר עודכן')}</>
+              : <>{t('ps_use_recommended', 'השתמש במחיר המומלץ')} <Chevron size={17} /></>}
+          </button>
+        </div>
       </div>
     );
   }

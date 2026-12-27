@@ -154,13 +154,13 @@ export default function PriceSection({
   const sliderBudgetField = (
     <div style={{
       display: 'flex', alignItems: 'center', gap: 8,
-      height: 68, padding: '0 18px',
-      borderRadius: 16,
+      height: 72, padding: '0 18px',
+      borderRadius: 14,
       background: 'var(--input-bg)',
       border: `1.5px solid ${errors.price ? '#ef4444' : 'var(--border-1)'}`,
       opacity: hasActiveApplications ? 0.5 : 1,
     }}>
-      <span aria-hidden="true" style={{ fontSize: 26, fontWeight: 800, color: 'var(--text-3)', lineHeight: 1 }}>₪</span>
+      <span aria-hidden="true" style={{ fontSize: 28, fontWeight: 800, color: 'var(--text-3)', lineHeight: 1 }}>₪</span>
       <Input type="text" inputMode="numeric" pattern="[0-9]*" placeholder=""
         value={form.price}
         onChange={e => { if (hasActiveApplications) return; const v = e.target.value.replace(/[^0-9]/g, ''); set('price', v); clearError?.(); }}
@@ -185,9 +185,19 @@ export default function PriceSection({
       <SectionCard>
         {suggestion}
         {isHourly ? (
-          <div style={{ marginTop: 18 }}>{hourlyFields}</div>
+          <div style={{ marginTop: 16 }}>{hourlyFields}</div>
         ) : (
-          <div style={{ marginTop: 18 }}>{sliderBudgetField}</div>
+          // The field is the publisher's own answer, so it is named as such and
+          // stands apart from the recommendation above it: taking the suggested
+          // figure fills this field, and it stays fully editable afterwards.
+          <div style={{ marginTop: 16 }}>
+            <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-2)', marginBottom: 8 }}>
+              {suggestion
+                ? t('ps_or_your_price', 'או קבעו מחיר משלכם')
+                : t('ps_your_price', 'המחיר שלך')}
+            </div>
+            {sliderBudgetField}
+          </div>
         )}
         {hasActiveApplications && <p style={{ fontSize: 12, color: 'var(--color-danger)', marginBottom: 6 }}>{t('ct_price_locked')}</p>}
         {errors.price && <p style={{ fontSize: 12, color: '#ef4444', marginBottom: 6 }}>{t('ct_required')}</p>}

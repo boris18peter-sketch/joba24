@@ -1429,18 +1429,43 @@ html.j-desktop-scale .mobile-modal-center > div { max-height: calc(var(--app-h) 
    publish form, whose own type scale pins every `p` and `label`. */
 .j-pubform .j-step-title {
   margin: 0;
-  font-size: clamp(26px, 7.6vw, 33px) !important;
-  font-weight: 900 !important;
-  line-height: 1.16 !important;
-  letter-spacing: -1px;
+  font-size: clamp(25px, 6.6vw, 30px) !important;
+  font-weight: 800 !important;
+  line-height: 1.22 !important;
+  letter-spacing: -0.7px;
   color: var(--text-1);
 }
 .j-pubform .j-step-hint {
-  margin: 12px 0 0;
-  font-size: 15.5px !important;
+  margin: 8px 0 0;
+  font-size: 14.5px !important;
   font-weight: 500 !important;
   line-height: 1.5 !important;
   color: var(--text-2);
+}
+
+/* ── THE ANSWERS UNDER THE QUESTION ────────────────────────────────────────
+   One column, one 14px rhythm, on every step. This is the second of the two
+   numbers the whole step-by-step form is built from — 24px under the question,
+   14px between the answers — so a screen with four choices and a screen with one
+   field read as the same layout, not as two different ones. */
+.j-step-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.j-step-body > * { min-width: 0; }
+
+/* ── ONE FIELD HEIGHT, IN THE STEP-BY-STEP FORM ONLY ───────────────────────
+   Every answer in the slider is a field you press with a thumb, so no field may
+   be smaller than a comfortable tap target — including the ones built inside
+   other components (the service's own extra questions, the address field, the
+   date picker) which were sized for the long form and are shared with it.
+
+   Scoping the rule to `.j-pubslider` is what keeps that promise without moving
+   a single pixel in the long form: the two forms are the same component tree, so
+   the only reliable separator is the class on the slider's own root. */
+.j-pubslider :is(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='color']), select) {
+  min-height: 56px;
 }
 
 /* ── THE ANSWER FIELDS ──────────────────────────────────────────────────────

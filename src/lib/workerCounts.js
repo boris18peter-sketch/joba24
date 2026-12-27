@@ -49,21 +49,32 @@ export function cityMatches(worker, city) {
 }
 
 /**
- * How many professionals are available for a category — and, when a city is
- * given, in that city. A person is counted ONCE per root, however many services
- * beneath it they listed.
+ * The professionals who match a category — and, when a city is given, that city.
+ * A person appears ONCE, however many services beneath the root they listed.
+ *
+ * This is the list behind every count in the app: the count is its length, so a
+ * number and the faces shown beside it can never disagree about who matched.
  */
-export function countWorkers(pool, map, { category, city } = {}) {
+export function matchingWorkers(pool, map, { category, city } = {}) {
   const root = category ? rootKeyFor(category, map) : '';
-  let count = 0;
+  const matches = [];
   for (const worker of pool || []) {
     const roots = workerRootKeys(worker, map);
     if (!roots.size) continue;
     if (root && !roots.has(root)) continue;
     if (!cityMatches(worker, city)) continue;
-    count += 1;
+    matches.push(worker);
   }
-  return count;
+  return matches;
+}
+
+/**
+ * How many professionals are available for a category — and, when a city is
+ * given, in that city. A person is counted ONCE per root, however many services
+ * beneath it they listed.
+ */
+export function countWorkers(pool, map, { category, city } = {}) {
+  return matchingWorkers(pool, map, { category, city }).length;
 }
 
 /** The same count, for every root category at once — one pass over the pool. */

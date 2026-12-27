@@ -67,7 +67,9 @@ const COPY = {
   },
   contactPhone: {
     title: 'איך ניצור קשר?',
-    hint: '',
+    // The one screen where the publisher may hesitate: why does the app want a
+    // number? Said plainly, and said truthfully — the number is never public.
+    hint: 'נדרש כדי שנוכל ליצור קשר בנוגע למשימה. המספר מוצג רק לעובד שאושר.',
   },
 };
 

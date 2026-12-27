@@ -43,7 +43,7 @@ import TaskChatInterface from '@/components/TaskChatInterface';
 
 import { useJobaSettings } from '@/hooks/useJobaSettings';
 import { isTaskFormFieldOn, taskFormSectionOrder, TASK_FORM_SECTIONS } from '@/lib/taskFormFields';
-import PublishWizardNav, { SliderBackButton } from '@/components/publish/PublishWizardNav';
+import PublishSliderFooter from '@/components/publish/PublishSliderFooter';
 import SectionCard from '@/components/publish/SectionCard';
 import PublishRequirementsCard from '@/components/publish/PublishRequirementsCard';
 import PublishStoryCard from '@/components/publish/PublishStoryCard';
@@ -1593,7 +1593,7 @@ export default function CreateTask() {
   // height there too; in the flex container `flex: 1` still wins (flex-basis
   // overrides height), so the signed-out path is untouched.
   return (
-    <div className="j-pubform" style={{ background: 'var(--pub-bg)', display: 'flex', flexDirection: 'column', flex: 1, height: '100%', minHeight: 0 }} dir={isRTL ? 'rtl' : 'ltr'}>
+    <div className={isSliderForm ? 'j-pubform j-pubslider' : 'j-pubform'} style={{ background: 'var(--pub-bg)', display: 'flex', flexDirection: 'column', flex: 1, height: '100%', minHeight: 0 }} dir={isRTL ? 'rtl' : 'ltr'}>
       {showVerify && (
         <VerifyModal onClose={onVerifyClose} onSuccess={onVerifySuccess} />
       )}
@@ -1766,7 +1766,7 @@ export default function CreateTask() {
         className={isSliderForm ? '' : 'px-4 pt-4 space-y-5'}
         style={{
           flex: 1, minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain',
-          ...(isSliderForm ? { padding: '0 16px' } : { paddingBottom: 20 }),
+          ...(isSliderForm ? { padding: '0 24px' } : { paddingBottom: 20 }),
         }}
       >
         {/* Draft restore indicator */}
@@ -1888,7 +1888,7 @@ export default function CreateTask() {
           {/* One box for the job: the words and the media attached to them. */}
           <div style={{
             position: 'relative',
-            borderRadius: 12,
+            borderRadius: 14,
             border: `1px solid ${errors.description || moderationErrors.description ? '#ef4444' : 'var(--border-1)'}`,
             background: 'var(--input-bg)',
             padding: '8px 12px 6px',
@@ -1935,7 +1935,7 @@ export default function CreateTask() {
             // text, so a detailed description is never typed inside a small box —
             // and an empty one does not take a third of the screen.
             onInput={e => { const el = e.currentTarget; el.style.height = 'auto'; el.style.height = `${Math.min(Math.max(el.scrollHeight, 104), 360)}px`; }}
-            style={{ display: 'block', width: '100%', background: 'transparent', border: 'none', borderRadius: 0, boxShadow: 'none', padding: 0, resize: 'none', minHeight: isSliderForm ? 136 : 104, lineHeight: 1.6, fontSize: 16, fontWeight: 400 }} rows={4}
+            style={{ display: 'block', width: '100%', background: 'transparent', border: 'none', borderRadius: 0, boxShadow: 'none', padding: 0, resize: 'none', minHeight: isSliderForm ? 168 : 104, lineHeight: 1.6, fontSize: 16, fontWeight: 400 }} rows={4}
           />
           {/* Attach, dictate and categorise — one line under the text. */}
           <MediaUploader
@@ -2297,7 +2297,7 @@ export default function CreateTask() {
               if (typed === (me?.phone || '')) return;
               base44.auth.updateMe({ phone: typed }).catch(() => {});
             }}
-            style={{ background: 'var(--input-bg)', border: `1.5px solid ${errors.contactPhone ? '#ef4444' : 'var(--border-1)'}`, borderRadius: isSliderForm ? 14 : 12, height: isSliderForm ? 58 : 48, fontSize: 16 }}
+            style={{ background: 'var(--input-bg)', border: `1.5px solid ${errors.contactPhone ? '#ef4444' : 'var(--border-1)'}`, borderRadius: isSliderForm ? 14 : 12, height: isSliderForm ? 64 : 48, fontSize: isSliderForm ? 17 : 16 }}
           />
           {errors.contactPhone && <p style={{ fontSize: 11, color: '#ef4444', marginTop: 6, fontWeight: 700 }}>{t('ct_phone_err')}</p>}
         </SectionCard>
@@ -2317,8 +2317,6 @@ export default function CreateTask() {
               stepKey={wizardKey}
               fieldOn={fieldOn}
               hasCategory={!!form.category}
-              category={form.category}
-              city={form.city}
             >
               {wizardKey ? sections[wizardKey] : null}
             </SliderStage>
@@ -2339,7 +2337,7 @@ export default function CreateTask() {
           blue text above it, so the primary action stays the loudest thing on
           the screen. Same handler, same validation, same double-publish guard —
           only its position changed. */}
-      {(!isSliderForm || stepIdx === wizardTotal - 1) && (
+      {!isSliderForm && (
         <div ref={fieldRefs.publishBtn} style={{ flexShrink: 0, background: 'var(--pub-bg)', borderTop: '1px solid var(--pub-border)', padding: '2px 16px max(8px, env(safe-area-inset-bottom))' }}>
           {/* ── THE BAR'S ONE QUIET ROW ───────────────────────────────────────
               Two things belong beside the publish button and neither may take
@@ -2371,10 +2369,6 @@ export default function CreateTask() {
             )}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            {/* The way back keeps its exact place on the last step too: the same
-                button, in the same slot, right beside the action — so stepping
-                back from the price screen is as easy as from any other. */}
-            {isSliderForm && stepIdx > 0 && <SliderBackButton onClick={() => setStepIdx(i => Math.max(0, i - 1))} />}
             <button
               onClick={handleSubmit}
               disabled={loading}
@@ -2397,24 +2391,38 @@ export default function CreateTask() {
                 ? <><Loader2 size={19} className="animate-spin" /> {t('publishing_btn')}</>
                 : isEditMode
                   ? <><Save size={18} />{isRepostMode ? t('save_and_repost') : t('save_changes')}</>
-                  : <><Zap size={18} />{isSliderForm ? 'פרסם משימה בחינם' : t('publish_new_task')}</>}
+                  : <><Zap size={18} />{t('publish_new_task')}</>}
             </button>
           </div>
         </div>
       )}
 
-      {/* The slider's motion through the form. Publishing itself stays the same
-          button at the end of the last step — this bar only moves between steps. */}
+      {/* ── THE STEP-BY-STEP FORM'S ONE ACTION BAR ─────────────────────────
+          The same bar on every step, including the last: the matching
+          professionals above, then a 56×56 back button and a 56px primary
+          action. Between steps it moves forward; on the last one that same
+          button publishes. Nothing about the bar's geometry changes, so the
+          buttons never have to be found again mid-flow. */}
       {isSliderForm && (
-        <PublishWizardNav
+        <PublishSliderFooter
           step={stepIdx}
-          total={wizardTotal}
-          done={wizardDone}
+          isLast={stepIdx === wizardTotal - 1}
           canNext={wizardCanAdvance}
           missing={wizardMissing}
-          isLast={stepIdx === wizardTotal - 1}
           onBack={() => setStepIdx(i => Math.max(0, i - 1))}
           onNext={() => setStepIdx(i => Math.min(wizardTotal - 1, i + 1))}
+          onPublish={handleSubmit}
+          publishing={loading}
+          publishingLabel={t('publishing_btn')}
+          publishLabel={isEditMode ? (isRepostMode ? t('save_and_repost') : t('save_changes')) : 'פרסם משימה בחינם'}
+          publishIcon={isEditMode ? <Save size={18} /> : <Zap size={18} />}
+          highlight={publishHighlight}
+          isEditMode={isEditMode}
+          onPreview={() => setShowPreview(true)}
+          previewLabel={t('preview_action')}
+          noPayLabel={t('ct_no_pay_now')}
+          category={form.category}
+          city={form.city}
         />
       )}
 

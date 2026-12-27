@@ -70,7 +70,7 @@ export default function PublishScheduleCard({
       )}
 
       {fieldOn('urgency') && (
-        <div style={{ marginTop: fieldOn('expiry') ? 18 : 0 }}>
+        <div style={{ marginTop: fieldOn('expiry') ? 16 : 0 }}>
           {/* The question is this step's heading, so it sits on the page with the
               form's other headings — the panel holds only the answers. */}
           {!slider && <div className="j-pubhead" style={{ marginBottom: 8 }}>{t('ct_when_worker')}</div>}
@@ -123,7 +123,7 @@ export default function PublishScheduleCard({
       {/* Specific date and time — hidden when the category has its own schedule
           table, which would ask the same thing twice. */}
       {fieldOn('exact_datetime') && !hasScheduleField && (
-        <div style={{ marginTop: 18 }}>
+        <div style={{ marginTop: 16 }}>
           {!slider && (
             <div className="j-pubhead" style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
               <Calendar size={16} color="var(--text-2)" strokeWidth={1.8} />
@@ -158,7 +158,7 @@ export default function PublishScheduleCard({
       )}
 
       {fieldOn('exact_datetime') && hasScheduleField && scheduleMinutes != null && (
-        <div style={{ ...panel, marginTop: 18 }}>
+        <div style={{ ...panel, marginTop: 16 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 8 }}>
             <Calendar size={15} color="var(--color-success)" strokeWidth={1.8} />
             <span style={{ fontSize: 15.5, fontWeight: 700, color: 'var(--color-success)' }}>{t('ct_schedule_selected')}</span>
