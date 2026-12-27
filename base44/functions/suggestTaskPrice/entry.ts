@@ -22,8 +22,13 @@ export default async function (req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
 
-    const user = await base44.auth.me().catch(() => null);
-    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    // ── A VISITOR FILLING THE FORM MAY SEE A RECOMMENDATION ──────────────────
+    // Sign-in is asked for at the PUBLISH step, so the whole form — this
+    // recommendation included — has to work before it. Requiring a signed-in
+    // user here made the price card fail for every guest, which is exactly the
+    // audience the form is written for. Nothing is written or charged to anyone
+    // by this call: it returns a number and nothing else.
+    await base44.auth.me().catch(() => null);
 
     const body = await req.json().catch(() => ({}));
     const {

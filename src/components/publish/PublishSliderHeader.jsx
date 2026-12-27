@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { X } from 'lucide-react';
 
 /**
@@ -18,6 +19,20 @@ import { X } from 'lucide-react';
 export default function PublishSliderHeader({ step, total, onClose }) {
   const pct = total > 0 ? Math.round(((step + 1) / total) * 100) : 100;
 
+  // ── THE WAY OUT ANSWERS THE FIRST TOUCH, NOT THE SECOND ───────────────────
+  // The form opens with the caret in the description field, so the keyboard is
+  // usually up when the publisher reaches for the ×. On a phone that first tap is
+  // spent DISMISSING the keyboard, and a click handler never sees it — the button
+  // read as dead and needed a second press. The action is therefore wired to the
+  // POINTER (which always arrives) and guarded so the click that follows cannot
+  // run it twice.
+  const closedRef = useRef(false);
+  const close = () => {
+    if (closedRef.current) return;
+    closedRef.current = true;
+    onClose?.();
+  };
+
   return (
     <div style={{
       flexShrink: 0,
@@ -28,20 +43,23 @@ export default function PublishSliderHeader({ step, total, onClose }) {
       position: 'relative',
       zIndex: 5,
     }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, height: 34 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, height: 44 }}>
         <button
           type="button"
-          onClick={onClose}
+          onPointerDown={close}
+          onClick={close}
           aria-label="סגירה"
           style={{
-            width: 34, height: 34, minHeight: 34, minWidth: 34, flexShrink: 0,
-            borderRadius: 10, background: 'transparent', border: 'none',
+            // A full 44px target: the icon stays the same size, the area around
+            // it is what a thumb actually has to hit.
+            width: 44, height: 44, minHeight: 44, minWidth: 44, flexShrink: 0,
+            borderRadius: 12, background: 'transparent', border: 'none',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            cursor: 'pointer', padding: 0, marginInlineStart: -5,
+            cursor: 'pointer', padding: 0, marginInlineStart: -10,
             WebkitTapHighlightColor: 'transparent',
           }}
         >
-          <X size={20} color="var(--text-2)" strokeWidth={2.4} />
+          <X size={21} color="var(--text-2)" strokeWidth={2.4} />
         </button>
 
         <span

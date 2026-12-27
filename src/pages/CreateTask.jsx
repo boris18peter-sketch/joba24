@@ -12,7 +12,6 @@ import SelectionSheet from '@/components/SelectionSheet';
 import PublishScheduleCard from '@/components/publish/PublishScheduleCard';
 import { clearTaskDraft } from '@/lib/taskDraft';
 import { markTaskPublished } from '@/lib/firstTaskFlow';
-import AddressAutocomplete from '@/components/AddressAutocomplete';
 import { getRequirementCategories, getActiveRequirements } from '@/lib/requirements';
 import { useVerifyGuard } from '@/hooks/useVerifyGuard';
 import { useAuth } from '@/lib/AuthContext';
@@ -48,6 +47,7 @@ import SectionCard from '@/components/publish/SectionCard';
 import PublishRequirementsCard from '@/components/publish/PublishRequirementsCard';
 import PublishStoryCard from '@/components/publish/PublishStoryCard';
 import PublishSliderHeader from '@/components/publish/PublishSliderHeader';
+import PublishLocationSection from '@/components/publish/PublishLocationSection';
 import { useSliderKeyboard } from '@/hooks/useSliderKeyboard';
 import SliderStage from '@/components/publish/SliderStage';
 import PriceSection from '@/components/publish/PriceSection';
@@ -527,6 +527,17 @@ export default function CreateTask() {
     () => getCategoryExtraFields(form.category),
     [form.category],
   );
+
+  // ── THE SERVICE'S OWN ADDRESS QUESTION ────────────────────────────────────
+  // Moving, delivery and rides ask for a SECOND address — where the items or the
+  // passengers are going. It is part of the service's questions, so when that
+  // section is switched off in the dashboard it disappeared completely and a
+  // moving task could name its pickup and never its destination. It is asked
+  // beside the address it belongs to instead (see the location section).
+  const destinationFields = useMemo(
+    () => categoryFormFields.filter(f => f.type === 'address'),
+    [categoryFormFields],
+  );
   const autoDescription = useAutoTaskDescription({
     // The stable key chooses the sentence; the label only names the fault.
     categoryKey: form.category,
@@ -689,12 +700,49 @@ export default function CreateTask() {
   // forms open with text already in them and the keyboard would cover it.
   const autoFocusedRef = useRef(false);
   useEffect(() => {
-    if (!isSliderForm || isEditMode || isRepost || autoFocusedRef.current) return;
+    // Only the screen that actually HOLDS the description: the form can open on
+    // a saved step, and there is nothing to type there. Once the description has
+    // been focused, this never runs again — a keyboard the publisher dismissed
+    // must stay dismissed.
+    if (!isSliderForm || isEditMode || isRepost || wizardKey !== 'description' || autoFocusedRef.current) return;
     autoFocusedRef.current = true;
-    const id = setTimeout(() => {
-      fieldRefs.description.current?.querySelector('textarea')?.focus({ preventScroll: true });
-    }, 80);
-    return () => clearTimeout(id);
+
+    let tries = 0;
+    let timer = 0;
+    const grab = () => {
+      const field = fieldRefs.description.current?.querySelector('textarea');
+      if (!field) {
+        // The step can mount a beat after the form does; keep asking, briefly.
+        if (tries++ < 15) timer = setTimeout(grab, 100);
+        return;
+      }
+      field.focus({ preventScroll: true });
+      // A webview that refused the focus is retried a few times and then left
+      // alone: the publisher's own tap is always one gesture away.
+      if (document.activeElement !== field && tries++ < 15) timer = setTimeout(grab, 120);
+    };
+    timer = setTimeout(grab, 50);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSliderForm, isEditMode, isRepost, wizardKey]);
+
+  // ── iOS WILL NOT OPEN A KEYBOARD WITHOUT A GESTURE ────────────────────────
+  // The focus above is enough on Android and on a computer; Safari refuses a
+  // keyboard it was not asked for by a touch. So the FIRST touch on the step's
+  // own surface — never on a control — gives it one, and the publisher starts
+  // typing without having to find the field first.
+  useEffect(() => {
+    if (!isSliderForm || isEditMode || isRepost) return;
+    const scroller = wizardScrollRef.current;
+    if (!scroller) return;
+    const onDown = (e) => {
+      if (e.target?.closest?.('button, a, input, textarea, select, label')) return;
+      const field = fieldRefs.description.current?.querySelector('textarea');
+      if (field && document.activeElement !== field) field.focus({ preventScroll: true });
+      scroller.removeEventListener('pointerdown', onDown, true);
+    };
+    scroller.addEventListener('pointerdown', onDown, true);
+    return () => scroller.removeEventListener('pointerdown', onDown, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isSliderForm, isEditMode, isRepost]);
 
@@ -2086,79 +2134,25 @@ export default function CreateTask() {
         ))}
 
         {/* Location */}
-        {void (sections.location_name = (<>
-        {fieldOn('location_name') && (
-        <SectionCard>
-          {!isSliderForm && <Label className="j-pubhead" style={{ display: 'block', marginBottom: 8 }}>{t('ct_location_req')}</Label>}
-          <div ref={fieldRefs.location_name}>
-            <AddressAutocomplete
-              value={form.location_name}
-              initialConfirmed={!!form.location_name}
-              error={!!errors.location_name}
-              onBlur={() => {
-                if (form.location_name && !addressConfirmed) {
-                  setErrors(p => ({ ...p, location_name: true }));
-                }
-              }}
-              onSelect={({ location_name, city, lat, lng }) => {
-                if (location_name) {
-                  set('location_name', location_name);
-                  set('city', city || '');
-                  set('lat', lat);
-                  set('lng', lng);
-                  setAddressConfirmed(true);
-                  setErrors(p => ({ ...p, location_name: false }));
-                } else {
-                  setAddressConfirmed(false);
-                }
-              }}
+        {void (sections.location_name = (
+          fieldOn('location_name') ? (
+            <PublishLocationSection
+              form={form}
+              set={set}
+              t={t}
+              isSliderForm={isSliderForm}
+              errors={errors}
+              setErrors={setErrors}
+              fieldOn={fieldOn}
+              locationRef={fieldRefs.location_name}
+              addressConfirmed={addressConfirmed}
+              setAddressConfirmed={setAddressConfirmed}
+              destinationFields={destinationFields}
+              destinationValues={categoryDetails}
+              onDestinationChange={(k, v) => setCategoryDetails(prev => ({ ...prev, [k]: v }))}
             />
-          </div>
-          {/* No second red line here: AddressAutocomplete already prints the
-              full, specific message under the field ("חובה לבחור כתובת מדויקת
-              מתוך הרשימה…"). Two red lines saying the same thing made the field
-              look broken twice over. */}
-          {/* Extra address details */}
-          {fieldOn('address_details') && (
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 10 }}>
-            <div>
-              <p style={{ fontSize: 11, color: 'var(--text-2)', fontWeight: 600, marginBottom: 4 }}>{t('ct_building')}</p>
-              <Input placeholder={t('ct_building_ph')}
-                value={form.address_building || ''}
-                onChange={e => set('address_building', e.target.value)}
-                style={{ background: 'var(--input-bg)', border: '1.5px solid var(--border-1)', borderRadius: 12, height: 42 }}
-              />
-            </div>
-            <div>
-              <p style={{ fontSize: 11, color: 'var(--text-2)', fontWeight: 600, marginBottom: 4 }}>{t('ct_floor')}</p>
-              <Input placeholder={t('ct_floor_ph')}
-                value={form.address_floor || ''}
-                onChange={e => set('address_floor', e.target.value)}
-                style={{ background: 'var(--input-bg)', border: '1.5px solid var(--border-1)', borderRadius: 12, height: 42 }}
-              />
-            </div>
-            <div>
-              <p style={{ fontSize: 11, color: 'var(--text-2)', fontWeight: 600, marginBottom: 4 }}>{t('ct_apartment')}</p>
-              <Input placeholder={t('ct_apartment_ph')}
-                value={form.address_apartment || ''}
-                onChange={e => set('address_apartment', e.target.value)}
-                style={{ background: 'var(--input-bg)', border: '1.5px solid var(--border-1)', borderRadius: 12, height: 42 }}
-              />
-            </div>
-            <div>
-              <p style={{ fontSize: 11, color: 'var(--text-2)', fontWeight: 600, marginBottom: 4 }}>{t('ct_nav_notes')}</p>
-              <Input placeholder={t('ct_nav_notes_ph')}
-                value={form.address_notes || ''}
-                onChange={e => set('address_notes', e.target.value)}
-                style={{ background: 'var(--input-bg)', border: '1.5px solid var(--border-1)', borderRadius: 12, height: 42 }}
-              />
-            </div>
-          </div>
-          )}
-        </SectionCard>
-        )}
-
-        </>))}
+          ) : null
+        ))}
 
         {/* Worker Pool Scanner banners removed */}
 
