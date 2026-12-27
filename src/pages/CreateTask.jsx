@@ -330,17 +330,6 @@ export default function CreateTask() {
     return DEFAULT_FORM;
   });
 
-  // ── A BLANK BOX IS THE HARDEST QUESTION ON THE FORM ────────────────────────
-  // The description is the one field with no list to choose from, and an empty
-  // 168px box is where a publisher stops. The example is the category's own, so
-  // it shows what a good description for THIS job looks like — and it is only a
-  // placeholder: it never enters the field, and nothing is filled in for them.
-  const descriptionExample = String(
-    (form.category && (contentFor(form.category)?.examples || [])[0]) ||
-    (examplesFor ? examplesFor(1)[0] : '') ||
-    ''
-  ).trim();
-
   // ── THE SERVICE BEHIND A CHOSEN CATEGORY ────────────────────────────────────
   // The publisher chooses a CATEGORY (אינסטלציה, חשמל). A task is still filed
   // under an actionable service, so the service is the one the text names; when
@@ -1978,52 +1967,14 @@ export default function CreateTask() {
             background: 'var(--input-bg)',
             padding: '8px 12px 6px',
           }}>
-          {/* ── THE EXAMPLE IS DRAWN BY THE BOX, NOT BY THE BROWSER ──────────
-              A native placeholder lives inside the field's own scroll box, so
-              the moment the field is focused iOS can scroll that box and the
-              example slides out of view — the publisher then faces an empty box
-              with no idea what to write, and the caret looks like it starts on a
-              lower line. This line is painted on the BOX instead, exactly where
-              the first line of text goes, so it is there focused or not, and it
-              disappears the instant there is a character to show. */}
-          {!String(form.description || '').trim() && (
-            <div
-              aria-hidden="true"
-              style={{
-                position: 'absolute', top: 8, insetInlineStart: 12, insetInlineEnd: 12,
-                fontSize: 16, lineHeight: 1.6, color: 'var(--pub-muted)',
-                pointerEvents: 'none', whiteSpace: 'pre-wrap',
-              }}
-            >
-              {/* The slider opens with an EMPTY service, so it needs an example
-                  of its own that is short enough to sit in a one-screen field —
-                  the long form's full paragraph would run past the box. Once a
-                  service is chosen, its own example takes over. */}
-              {contentFor(form.category)?.descriptionExample
-                || (isSliderForm ? 'לדוגמה: יש לי נזילה בכיור, צריך אטם חדש לברז.' : t('ct_describe_ph'))}
-              {/* ── WHY WE ASK, SAID WHERE IT IS ASKED ──────────────────────
-                  The example shows WHAT to write; this line answers why it is
-                  worth writing, and removes the fear that a first sentence
-                  becomes the published job. It is part of the same empty field,
-                  in quieter ink, and it goes away with the first character. */}
-              {isSliderForm && (
-                <span style={{
-                  display: 'block', marginTop: 10,
-                  fontSize: 13, fontWeight: 500, lineHeight: 1.5,
-                  color: 'var(--text-3)',
-                }}>
-                  זה עוזר לנו להציג בפניכם רק בעלי מקצוע מתאימים וזמינים למשימה. אל דאגה, תוכלו לערוך זאת בהמשך.
-                </span>
-              )}
-            </div>
-          )}
+          {/* The box is empty until the publisher writes in it: no example line,
+              no explanation, nothing painted behind the caret. */}
           {/* `block`, not the component's own `flex`: a textarea laid out as a
               flex container puts its first line — and the caret — at the
               container's own baseline instead of at the top, which is why the
               empty field looked like it had no caret line at all and the typing
               started on a lower line. tailwind-merge lets this replace `flex`. */}
           <Textarea
-            placeholder={descriptionExample ? `לדוגמה: ${descriptionExample}` : ''}
             className="block"
             value={form.description}
             onChange={e => { set('description', e.target.value); setErrors(p => ({...p, description: false})); setModerationErrors(p => ({...p, description: null, categoryMismatch: null})); }}

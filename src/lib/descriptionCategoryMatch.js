@@ -34,6 +34,46 @@ export function keywordScore(text, keywords = [], { fuzzy = false } = {}) {
 }
 
 /**
+ * ── A JOB IS DESCRIBED WITH A VERB; THE CATALOGUE IS WRITTEN WITH A NOUN ────
+ * "אני צריך שמישהו ינקה לי את הדירה" names a cleaning job, and every cleaning
+ * word in the catalogue is a noun ("ניקוי", "ניקיון"). The keyword lists are
+ * matched as WORDS, so a conjugated verb never matched anything — the publisher
+ * described one trade and the category stayed on the one they had picked.
+ *
+ * Each entry maps the forms people actually type onto the catalogue's own word,
+ * which is then matched exactly like any other keyword. It is a closed list on
+ * purpose: a wrong auto-switch files the task under the wrong trade, so only
+ * forms that name ONE job are here.
+ */
+const VERB_FORMS = {
+  'לנקות': 'ניקוי', 'ינקה': 'ניקוי', 'מנקה': 'ניקוי', 'ניקוי': 'ניקוי', 'ניקיון': 'ניקוי',
+  'לתקן': 'תיקון', 'תתקן': 'תיקון', 'יתקן': 'תיקון', 'מתקן': 'תיקון', 'תיקונים': 'תיקון',
+  'להתקין': 'התקנה', 'מתקין': 'התקנה', 'התקין': 'התקנה', 'התקנה': 'התקנה',
+  'להרכיב': 'הרכבה', 'מרכיב': 'הרכבה', 'הרכבה': 'הרכבה', 'הרכיב': 'הרכבה',
+  'להעביר': 'הובלה', 'מעביר': 'הובלה', 'להוביל': 'הובלה', 'הובלה': 'הובלה',
+  'לצבוע': 'צביעה', 'צובע': 'צביעה', 'צביעה': 'צביעה',
+  'לשלוח': 'משלוח', 'שולח': 'משלוח', 'משלוח': 'משלוח',
+  'לגזום': 'גיזום', 'גוזם': 'גיזום', 'לכסח': 'גיזום', 'גיזום': 'גיזום',
+  'להסיע': 'הסעה', 'מסיע': 'הסעה', 'הסעה': 'הסעה',
+  'לפרוץ': 'פריצה', 'פורץ': 'פריצה', 'פריצה': 'פריצה',
+  'לתלות': 'תלייה', 'תולה': 'תלייה', 'תלייה': 'תלייה',
+  'ללמד': 'לימוד', 'מלמד': 'לימוד', 'לימוד': 'לימוד',
+  'לסחוב': 'נשיאה', 'להרים': 'נשיאה', 'להוריד': 'נשיאה', 'להעלות': 'נשיאה', 'נשיאה': 'נשיאה',
+};
+
+/** The text plus the catalogue's own word for every verb form it uses. */
+function withVerbForms(text) {
+  const extra = [];
+  for (const raw of String(text || '').split(/[^\p{L}\p{N}]+/u)) {
+    if (!raw) continue;
+    const word = raw.toLowerCase();
+    const canonical = VERB_FORMS[word];
+    if (canonical) extra.push(canonical);
+  }
+  return extra.length ? `${text} ${extra.join(' ')}` : text;
+}
+
+/**
  * The offered service this text describes, or null.
  *
  * @param text        title + description, as the publisher wrote it
@@ -44,7 +84,7 @@ export function keywordScore(text, keywords = [], { fuzzy = false } = {}) {
  *                    matches, so a matching choice is never traded for another
  */
 export function bestServiceForText({ text, services, keywordsFor, map, currentKey }) {
-  const combined = String(text || '');
+  const combined = withVerbForms(String(text || ''));
   if (combined.trim().length < 12) return null;
 
   const scores = (services || []).map((key) => ({

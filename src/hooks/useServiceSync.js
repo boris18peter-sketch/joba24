@@ -88,12 +88,40 @@ export default function useServiceSync({
     return label;
   }, [enabled, text, serviceSignature, currentKey, flashNote]);
 
+  // ── THE PASS IS SCHEDULED BY THE TEXT, AND BY NOTHING ELSE ────────────────
+  // The timer used to be an ordinary effect whose callback was `sync`, so ANY
+  // change to `sync`'s identity tore the timer down and started a new one. In
+  // the step-by-step form the page re-renders constantly while a step is open
+  // (the keyboard measurement, the worker count, the price prefetch settling),
+  // and each of those could cancel the pass before it ever ran — the publisher
+  // wrote a whole description, watched the category, and nothing moved until
+  // the field was blurred.
+  //
+  // Now the timer is held in a ref and only a CHANGE OF TEXT reschedules it: an
+  // unrelated render can no longer cancel the pass. 350ms is short enough that
+  // the category visibly follows the sentence as it is written, and long enough
+  // that a fast typist does not run the match on every keystroke.
+  const timerRef = useRef(null);
+  const mountedRef = useRef(true);
+  const syncRef = useRef(sync);
+  syncRef.current = sync;
+  // Set on mount as well as cleared on unmount: a development double-mount runs
+  // the cleanup once and then mounts again, and a flag left false would stop the
+  // sync for the whole session.
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; if (timerRef.current) clearTimeout(timerRef.current); };
+  }, []);
   useEffect(() => {
     if (!enabled) return undefined;
     if (String(text || '').trim().length < 12) return undefined;
-    const timer = setTimeout(() => { sync(); }, 700);
-    return () => clearTimeout(timer);
-  }, [enabled, text, sync]);
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null;
+      if (mountedRef.current) syncRef.current();
+    }, 350);
+    return undefined;
+  }, [enabled, text]);
 
   return {
     sync,
