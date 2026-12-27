@@ -48,6 +48,7 @@ import SectionCard from '@/components/publish/SectionCard';
 import PublishRequirementsCard from '@/components/publish/PublishRequirementsCard';
 import PublishStoryCard from '@/components/publish/PublishStoryCard';
 import PublishSliderHeader from '@/components/publish/PublishSliderHeader';
+import { useSliderKeyboard } from '@/hooks/useSliderKeyboard';
 import SliderStage from '@/components/publish/SliderStage';
 import PriceSection from '@/components/publish/PriceSection';
 import CategoryServiceSelector from '@/components/CategoryServiceSelector';
@@ -672,6 +673,30 @@ export default function CreateTask() {
   useEffect(() => {
     if (isSliderForm) wizardScrollRef.current?.scrollTo({ top: 0 });
   }, [stepIdx, isSliderForm]);
+
+  // ── THE STEP-BY-STEP FORM IS THE HEIGHT OF THE VISIBLE SCREEN ─────────────
+  // iOS does not shrink the page when the keyboard opens, so the action bar used
+  // to end up behind it. See the hook: it only ever acts while a keyboard is
+  // actually up, and leaves every other layout exactly as it was.
+  const sliderRootRef = useRef(null);
+  useSliderKeyboard(sliderRootRef);
+
+  // ── THE FORM OPENS WITH THE CARET ALREADY IN THE FIELD ────────────────────
+  // The first step asks what needs doing, so the publisher should be able to
+  // start typing the moment the form appears instead of tapping a box first.
+  // Deliberately ONCE per form: if they dismiss the keyboard, nothing may bring
+  // it back. Editing or reposting an existing task never autofocuses — those
+  // forms open with text already in them and the keyboard would cover it.
+  const autoFocusedRef = useRef(false);
+  useEffect(() => {
+    if (!isSliderForm || isEditMode || isRepost || autoFocusedRef.current) return;
+    autoFocusedRef.current = true;
+    const id = setTimeout(() => {
+      fieldRefs.description.current?.querySelector('textarea')?.focus({ preventScroll: true });
+    }, 80);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSliderForm, isEditMode, isRepost]);
 
   // The admin can turn a section off while a publisher is mid-form; the step
   // list shrinks under them, so the index is pulled back to a real step.
@@ -1593,7 +1618,7 @@ export default function CreateTask() {
   // height there too; in the flex container `flex: 1` still wins (flex-basis
   // overrides height), so the signed-out path is untouched.
   return (
-    <div className={isSliderForm ? 'j-pubform j-pubslider' : 'j-pubform'} style={{ background: 'var(--pub-bg)', display: 'flex', flexDirection: 'column', flex: 1, height: '100%', minHeight: 0 }} dir={isRTL ? 'rtl' : 'ltr'}>
+    <div ref={sliderRootRef} className={isSliderForm ? 'j-pubform j-pubslider' : 'j-pubform'} style={{ background: 'var(--pub-bg)', display: 'flex', flexDirection: 'column', flex: 1, height: '100%', minHeight: 0 }} dir={isRTL ? 'rtl' : 'ltr'}>
       {showVerify && (
         <VerifyModal onClose={onVerifyClose} onSuccess={onVerifySuccess} />
       )}
@@ -1886,7 +1911,7 @@ export default function CreateTask() {
             </div>
           )}
           {/* One box for the job: the words and the media attached to them. */}
-          <div style={{
+          <div className="j-descbox" style={{
             position: 'relative',
             borderRadius: 14,
             border: `1px solid ${errors.description || moderationErrors.description ? '#ef4444' : 'var(--border-1)'}`,
@@ -1910,7 +1935,26 @@ export default function CreateTask() {
                 pointerEvents: 'none', whiteSpace: 'pre-wrap',
               }}
             >
-              {contentFor(form.category)?.descriptionExample || t('ct_describe_ph')}
+              {/* The slider opens with an EMPTY service, so it needs an example
+                  of its own that is short enough to sit in a one-screen field —
+                  the long form's full paragraph would run past the box. Once a
+                  service is chosen, its own example takes over. */}
+              {contentFor(form.category)?.descriptionExample
+                || (isSliderForm ? 'לדוגמה: יש לי נזילה בכיור, צריך אטם חדש לברז.' : t('ct_describe_ph'))}
+              {/* ── WHY WE ASK, SAID WHERE IT IS ASKED ──────────────────────
+                  The example shows WHAT to write; this line answers why it is
+                  worth writing, and removes the fear that a first sentence
+                  becomes the published job. It is part of the same empty field,
+                  in quieter ink, and it goes away with the first character. */}
+              {isSliderForm && (
+                <span style={{
+                  display: 'block', marginTop: 10,
+                  fontSize: 13, fontWeight: 500, lineHeight: 1.5,
+                  color: 'var(--text-3)',
+                }}>
+                  זה עוזר לנו להציג בפניכם רק בעלי מקצוע מתאימים וזמינים למשימה. אל דאגה, תוכלו לערוך זאת בהמשך.
+                </span>
+              )}
             </div>
           )}
           {/* `block`, not the component's own `flex`: a textarea laid out as a

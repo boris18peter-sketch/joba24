@@ -26,10 +26,12 @@ export default function SliderWorkerGroup({ category, city }) {
   const { count, hasCity, workers } = useWorkerStats(category, city);
   const reduceMotion = useReducedMotion();
 
+  // 3–5 real faces, as they come back: the stack is a glimpse of who is here,
+  // never a list, and it is never padded with anyone who does not match.
   const faces = (workers || [])
     .map((w) => w.profile_photo)
     .filter(Boolean)
-    .slice(0, 4);
+    .slice(0, 5);
 
   const show = !!category && count > 0;
   // Changes only when the people or the number actually change, so the fade is
@@ -37,14 +39,14 @@ export default function SliderWorkerGroup({ category, city }) {
   const signature = `${count}|${faces.join(',')}`;
 
   return (
-    <div style={{ height: 34, marginTop: 12, marginBottom: 10, display: 'flex', alignItems: 'center' }}>
+    <div style={{ height: 40, marginTop: 12, marginBottom: 10, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
       {show && (
         <motion.div
           key={signature}
           initial={reduceMotion ? false : { opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={reduceMotion ? { duration: 0 } : { duration: 0.25, ease: 'easeOut' }}
-          style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}
+          style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, justifyContent: 'center' }}
         >
           {faces.length > 0 && (
             <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
@@ -56,11 +58,11 @@ export default function SliderWorkerGroup({ category, city }) {
                   loading="lazy"
                   decoding="async"
                   style={{
-                    width: 34, height: 34, borderRadius: '50%',
+                    width: 40, height: 40, borderRadius: '50%',
                     objectFit: 'cover', flexShrink: 0,
                     border: '2px solid var(--pub-bg)',
                     background: 'var(--surface-3)',
-                    marginInlineStart: i === 0 ? 0 : -11,
+                    marginInlineStart: i === 0 ? 0 : -12,
                     zIndex: faces.length - i,
                   }}
                 />
@@ -68,7 +70,7 @@ export default function SliderWorkerGroup({ category, city }) {
             </div>
           )}
           <span style={{
-            fontSize: 12.5, fontWeight: 600, color: 'var(--text-3)',
+            fontSize: 15, fontWeight: 700, color: 'var(--text-2)',
             lineHeight: 1.3, minWidth: 0,
             overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
           }}>

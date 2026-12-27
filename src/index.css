@@ -1429,7 +1429,7 @@ html.j-desktop-scale .mobile-modal-center > div { max-height: calc(var(--app-h) 
    publish form, whose own type scale pins every `p` and `label`. */
 .j-pubform .j-step-title {
   margin: 0;
-  font-size: clamp(25px, 6.6vw, 30px) !important;
+  font-size: clamp(28px, 7.4vw, 30px) !important;
   font-weight: 800 !important;
   line-height: 1.22 !important;
   letter-spacing: -0.7px;
@@ -1437,7 +1437,7 @@ html.j-desktop-scale .mobile-modal-center > div { max-height: calc(var(--app-h) 
 }
 .j-pubform .j-step-hint {
   margin: 8px 0 0;
-  font-size: 14.5px !important;
+  font-size: 15.5px !important;
   font-weight: 500 !important;
   line-height: 1.5 !important;
   color: var(--text-2);
@@ -1466,6 +1466,27 @@ html.j-desktop-scale .mobile-modal-center > div { max-height: calc(var(--app-h) 
    the only reliable separator is the class on the slider's own root. */
 .j-pubslider :is(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='color']), select) {
   min-height: 56px;
+}
+
+/* ── THE FIELDS THEMSELVES ─────────────────────────────────────────────────
+   A WHITE field with one hairline, on the form's own white page: the shape of
+   the box is what says "type here", and nothing else has to. The long form keeps
+   its tinted fill — only the step-by-step form is redrawn, because it shows one
+   field at a time and that field is the whole screen's subject.
+
+   The focus state is the brand's colour, so the field being written in is never
+   in doubt. `!important` is required because a field's border is written inline
+   on the control itself. */
+.j-pubslider {
+  --input-bg: var(--surface-2);
+}
+.j-pubslider :is(input:not([type='checkbox']):not([type='radio']), textarea, select):focus {
+  border-color: var(--brand-primary) !important;
+}
+/* The description is one box holding a borderless field, so its focus state is
+   the BOX's, not the textarea's. */
+.j-pubslider .j-descbox:focus-within {
+  border-color: var(--brand-primary) !important;
 }
 
 /* ── THE ANSWER FIELDS ──────────────────────────────────────────────────────

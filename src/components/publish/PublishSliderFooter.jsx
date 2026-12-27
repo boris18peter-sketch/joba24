@@ -43,7 +43,9 @@ export default function PublishSliderFooter({
       flexShrink: 0,
       background: 'var(--pub-bg)',
       borderTop: '1px solid var(--pub-border)',
-      padding: '0 24px max(10px, env(safe-area-inset-bottom))',
+      // The home-indicator inset, unless the keyboard is up — then the bar sits
+      // directly on the keyboard and the inset would leave a gap above it.
+      padding: '0 24px max(10px, var(--j-kb-safe, env(safe-area-inset-bottom)))',
     }}>
       <SliderWorkerGroup category={category} city={city} />
 
