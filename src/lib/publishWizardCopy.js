@@ -41,7 +41,9 @@ const COPY = {
   },
   description: {
     title: 'במה צריך עזרה?',
-    hint: '',
+    // The one screen where the publisher faces an empty box: a sentence saying
+    // that detail pays off is worth more here than anywhere else in the flow.
+    hint: 'ככל שתפרטו יותר, כך יגיעו אליכם פניות מדויקות יותר.',
   },
   story: {
     title: 'רוצים עוד חשיפה?',

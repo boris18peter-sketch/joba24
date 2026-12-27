@@ -38,6 +38,17 @@ export default function useServiceSync({
   // every render and would restart the debounce each time.
   const onSwitchRef = useRef(onSwitch);
   onSwitchRef.current = onSwitch;
+  // ── AND THE CATALOGUE MAP, FOR THE SAME REASON ────────────────────────────
+  // The map is rebuilt as a plain object on every render of the categories hook,
+  // so reading it inside `sync` made `sync` a NEW function on every render — and
+  // the debounce effect restarts whenever its callback changes. Any render that
+  // arrived sooner than the timer (a query settling, a keyboard measurement, a
+  // keystroke) therefore cancelled the pass before it could ever run, which is
+  // why a description could be written from start to finish and the service
+  // never once followed it. Held in a ref, the map is always the current one
+  // while the callback stays the same.
+  const mapRef = useRef(map);
+  mapRef.current = map;
 
   // ── THE NOTE IS A MOMENT, NOT A LABEL ──────────────────────────────────────
   // "השירות עודכן ל…" answers a question the publisher had for a second: what
@@ -65,7 +76,7 @@ export default function useServiceSync({
       text,
       services,
       keywordsFor: (key) => getCategoryKeywords(key) || [],
-      map,
+      map: mapRef.current,
       currentKey,
     });
     if (!next || next === currentKey) return null;
@@ -75,7 +86,7 @@ export default function useServiceSync({
     const label = typeof say === 'function' ? getCategoryLabel(next, say) : next;
     flashNote({ to: label });
     return label;
-  }, [enabled, text, serviceSignature, map, currentKey, flashNote]);
+  }, [enabled, text, serviceSignature, currentKey, flashNote]);
 
   useEffect(() => {
     if (!enabled) return undefined;

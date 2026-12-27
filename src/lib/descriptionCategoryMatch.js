@@ -64,11 +64,24 @@ export function bestServiceForText({ text, services, keywordsFor, map, currentKe
   // publisher's own choice is the answer.
   const currentKeywords = keywordsFor(currentKey) || [];
   const current = scores.find((entry) => entry.key === currentKey);
-  if (current && !currentKeywords.length) return currentKey;
 
   const best = scores
     .filter((entry) => entry.score > 0)
     .sort((a, b) => (b.score - a.score) || (a.depth - b.depth))[0];
+
+  // ── A SERVICE WITH NO KEYWORDS STILL LISTENS TO THE TEXT ──────────────────
+  // The chosen service cannot be compared when it owns no words at all (several
+  // catalogue services have none), and keeping it unconditionally meant the
+  // description could never move a choice like that — the form simply ignored
+  // everything written. It keeps its place while the text names NOBODY; the
+  // moment another service's own word appears, the text is the better evidence.
+  if (current && !currentKeywords.length) {
+    // …except the catch-all. "אחר" is the publisher saying no trade fits, which
+    // is a decision rather than a guess, so it is never moved on a keyword.
+    const catchAll = currentKey === 'other' || /_other$/.test(currentKey || '');
+    if (catchAll) return currentKey;
+    return best ? best.key : currentKey;
+  }
 
   // The service already chosen is read with the generous reading, so a choice
   // that plausibly fits the text is never traded away for a weaker one — but it

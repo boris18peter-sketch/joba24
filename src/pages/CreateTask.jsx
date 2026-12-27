@@ -257,7 +257,7 @@ export default function CreateTask() {
   // offers (falls back to the platform catalogue). A brand-specific category is
   // persisted on the Task as 'other' with its brand key kept in category_details.
   const { brandId } = useBrand();
-  const { categories: brandCategories, rootGroups, globalMap, taskCategoryFor, formFieldsFor, contentFor, isLoading: categoriesLoading } = useBrandCategories();
+  const { categories: brandCategories, rootGroups, globalMap, taskCategoryFor, formFieldsFor, contentFor, examplesFor, isLoading: categoriesLoading } = useBrandCategories();
   // The trade the publisher opened in the picker. Kept here because the SERVICE
   // must never be the reason a finished task cannot be published: once a trade is
   // chosen, its services are the only candidates the description can pick from,
@@ -329,6 +329,17 @@ export default function CreateTask() {
     } catch (_) {}
     return DEFAULT_FORM;
   });
+
+  // ── A BLANK BOX IS THE HARDEST QUESTION ON THE FORM ────────────────────────
+  // The description is the one field with no list to choose from, and an empty
+  // 168px box is where a publisher stops. The example is the category's own, so
+  // it shows what a good description for THIS job looks like — and it is only a
+  // placeholder: it never enters the field, and nothing is filled in for them.
+  const descriptionExample = String(
+    (form.category && (contentFor(form.category)?.examples || [])[0]) ||
+    (examplesFor ? examplesFor(1)[0] : '') ||
+    ''
+  ).trim();
 
   // ── THE SERVICE BEHIND A CHOSEN CATEGORY ────────────────────────────────────
   // The publisher chooses a CATEGORY (אינסטלציה, חשמל). A task is still filed
@@ -2011,7 +2022,9 @@ export default function CreateTask() {
               container's own baseline instead of at the top, which is why the
               empty field looked like it had no caret line at all and the typing
               started on a lower line. tailwind-merge lets this replace `flex`. */}
-          <Textarea placeholder="" className="block"
+          <Textarea
+            placeholder={descriptionExample ? `לדוגמה: ${descriptionExample}` : ''}
+            className="block"
             value={form.description}
             onChange={e => { set('description', e.target.value); setErrors(p => ({...p, description: false})); setModerationErrors(p => ({...p, description: null, categoryMismatch: null})); }}
             onBlur={() => {
@@ -2431,7 +2444,16 @@ export default function CreateTask() {
           canNext={wizardCanAdvance}
           missing={wizardMissing}
           onBack={() => setStepIdx(i => Math.max(0, i - 1))}
-          onNext={() => setStepIdx(i => Math.min(wizardTotal - 1, i + 1))}
+          onNext={() => {
+            // ── THE SERVICE IS SETTLED WHEN THE DESCRIPTION IS ────────────────
+            // The next screen prices the task from its CATEGORY, so the category
+            // must be the one the finished text names — not the one chosen before
+            // the text existed. Settling it on the way out is also the visible
+            // proof that the description decides: the price that follows is for
+            // the trade the publisher actually described.
+            if (wizardSectionKeys[stepIdx] === 'description') serviceSync.sync();
+            setStepIdx(i => Math.min(wizardTotal - 1, i + 1));
+          }}
           onPublish={handleSubmit}
           publishing={loading}
           publishingLabel={t('publishing_btn')}
