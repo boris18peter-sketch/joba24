@@ -38,14 +38,38 @@ export function workerRootKeys(worker, map) {
   return roots;
 }
 
-/** Same lenient city comparison the pool scanner has always used. */
+/**
+ * A city name as the app can compare it.
+ *
+ * ── WHY THE NAMES HAD TO BE NORMALISED ─────────────────────────────────────
+ * The address field returns the municipality's OFFICIAL name — "תל אביב-יפו" —
+ * while a professional's profile holds the everyday one, "תל אביב". The hyphen
+ * made the two strings unequal in both directions, so the publish form showed no
+ * faces and no count for a city full of professionals, and typing the same city
+ * without the suffix suddenly "found" them.
+ *
+ * Punctuation, quotes, doubled spaces and nikkud are therefore removed before the
+ * comparison, which is what makes the two spellings one city.
+ */
+function cityKey(value) {
+  return String(value || '')
+    .toLowerCase()
+    .replace(/[\u0591-\u05C7]/g, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+}
+
+/** Same lenient city comparison, over the normalised names. */
 export function cityMatches(worker, city) {
-  const wanted = String(city || '').split(',')[0].trim().toLowerCase();
+  // The address is "רחוב, עיר" — the city is the first segment only.
+  const wanted = cityKey(String(city || '').split(',')[0]);
   if (!wanted) return true;
-  const home = String(worker?.city || '').toLowerCase();
-  const cities = (worker?.preferred_cities || []).map((c) => String(c).toLowerCase());
+  const home = cityKey(worker?.city);
   if (home && (home.includes(wanted) || wanted.includes(home))) return true;
-  return cities.some((c) => !!c && (c.includes(wanted) || wanted.includes(c)));
+  return (worker?.preferred_cities || []).some((c) => {
+    const key = cityKey(c);
+    return !!key && (key.includes(wanted) || wanted.includes(key));
+  });
 }
 
 /**

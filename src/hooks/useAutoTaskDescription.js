@@ -24,11 +24,11 @@
  *
  * ── CHANGING CATEGORY NEEDS NO TAP ──────────────────────────────────────────
  * `resetForCategory()` is called the moment the publisher picks a DIFFERENT
- * category. The line on screen was written for the category they just left —
- * ours, and now describing the wrong job — so the field is cleared and handed
- * back to AUTO: the new category's sentence writes itself as its questions are
- * answered. Without it the old category's text stayed put and the only way
- * forward was tapping "update from my choices", every single time.
+ * category. OUR line on screen was written for the category they just left and
+ * now describes the wrong job, so it is dropped and the field goes back to AUTO:
+ * the new category's sentence writes itself as its questions are answered.
+ * Text the publisher wrote themselves is never touched by it — changing the
+ * service must not delete the words that describe the job.
  *
  * It is called from the picker, never inferred from a category VALUE changing:
  * a category can also be set for the publisher (a restored draft, a Brand's
@@ -108,6 +108,13 @@ export default function useAutoTaskDescription({ categoryKey, categoryLabel, fie
    * back to following the publisher's choices. Called from the category picker.
    */
   const resetForCategory = useCallback(() => {
+    // ── THE PUBLISHER'S OWN TEXT IS NOT THE CATEGORY'S TO DELETE ────────────
+    // This used to empty the field on every category change, so a description
+    // someone had written by hand vanished the moment they corrected the
+    // service — losing the very text the service is supposed to follow. A
+    // description a person owns is left exactly as it is; only OUR sentence,
+    // which described the category they just left, is dropped.
+    if (userOwnedRef.current) return;
     handBack();
     lastAutoRef.current = '';
     lastSeenRef.current = '';

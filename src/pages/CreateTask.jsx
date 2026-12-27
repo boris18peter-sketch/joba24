@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { MapPin, Zap, CheckSquare, Check, Loader2, Sparkles, Info, AlertTriangle, Save, HelpCircle, ChevronDown, ChevronUp, ChevronRight, X, CreditCard, FileText, Phone, ShieldCheck, Eye } from 'lucide-react';
+import { MapPin, Zap, CheckSquare, Loader2, Sparkles, Info, AlertTriangle, Save, HelpCircle, ChevronDown, ChevronUp, ChevronRight, X, CreditCard, FileText, Phone, ShieldCheck, Eye } from 'lucide-react';
 import SelectionSheet from '@/components/SelectionSheet';
 import PublishScheduleCard from '@/components/publish/PublishScheduleCard';
 import { clearTaskDraft } from '@/lib/taskDraft';
@@ -263,13 +263,15 @@ export default function CreateTask() {
   // chosen, its services are the only candidates the description can pick from,
   // and one of them stands in until the description says otherwise.
   const [rootKey, setRootKey] = useState('');
-  // ── THE PUBLISHER'S OWN CHOICE OUTRANKS THE DETECTION ─────────────────────
-  // The description names a category on its own, but that is a GUESS, and the
-  // publisher is the one who knows the job. The moment they pick a category by
-  // hand, that choice is final for this form: nothing switches it again, so a
-  // wrong guess can always be corrected instead of snapping back a second
-  // later. The line under the description offers the way back to detection.
-  const [manualCategory, setManualCategory] = useState(false);
+  // ── THE CATEGORY FOLLOWS THE DESCRIPTION, ALWAYS ──────────────────────────
+  // Picking a category by hand used to switch the detection off for the rest of
+  // the form, and since the picker is the FIRST thing the step-by-step form asks
+  // for, every task was published with a category that never once listened to
+  // the description written two screens later. It is now always on: the chosen
+  // service is kept whenever the text still fits it (bestServiceForText never
+  // trades a matching choice), and the category moves only when the text names
+  // another service's own keywords — which is exactly the correction a
+  // publisher expects when they describe a different job.
   const rootServices = useMemo(() => {
     const group = (rootGroups || []).find((r) => r.key === rootKey);
     return (group?.services || []).map((s) => s.value);
@@ -551,7 +553,6 @@ export default function CreateTask() {
   // A new category starts a new task: the old answers and the auto-written
   // sentence go, and the description follows the new choice from here.
   const handleCategoryPick = (val) => {
-    setManualCategory(true);
     set('category', val);
     setCategoryDetails({});
     setExtraFieldsText('');
@@ -766,7 +767,7 @@ export default function CreateTask() {
   // never traded away, and the description itself is never edited. In edit mode
   // the stored task owns its own category, so this is create-only.
   const serviceSync = useServiceSync({
-    enabled: !isEditMode && !isRepost && !categoriesLoading && !autoDescription.isAuto && !manualCategory,
+    enabled: !isEditMode && !isRepost && !categoriesLoading && !autoDescription.isAuto,
     text: `${form.description || ''} ${form.title || ''}`,
     serviceSignature: serviceKeySignature,
     map: globalMap,
@@ -2045,24 +2046,6 @@ export default function CreateTask() {
             )}
           />
           </div>
-          {/* ── THE CATEGORY IS THE PUBLISHER'S TO DECIDE ────────────────────
-              Once a category was chosen by hand the detection stands down, and
-              this line says so — with the one way back, for a publisher who
-              changes their mind or rewrites the job. */}
-          {manualCategory && (
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 8, fontSize: 13, fontWeight: 600, color: 'var(--text-2)' }}>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                <Check size={13} color="var(--brand-primary)" /> הקטגוריה נבחרה ידנית
-              </span>
-              <button
-                type="button"
-                onClick={() => { setManualCategory(false); serviceSync.sync(); }}
-                style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 13, fontWeight: 700, color: 'var(--brand-primary)', minHeight: 'unset', minWidth: 'unset' }}
-              >
-                זהה לפי התיאור
-              </button>
-            </div>
-          )}
           {checkingModeration === 'description' && <p style={{ fontSize: 11, color: 'var(--brand-primary)', marginTop: 4 }}>{t('ct_checking')}</p>}
           {errors.description && <p style={{ fontSize: 11, color: '#ef4444', marginTop: 4 }}>{t('ct_required')}</p>}
           {moderationErrors.description && <p style={{ fontSize: 11, color: '#ef4444', marginTop: 4 }}>🛡️ {moderationErrors.description}</p>}

@@ -14,9 +14,13 @@ const H = 56;
  * primary action and a 56×56 back button, in the same place on all of them. The
  * primary action only changes what it DOES — next, or publish.
  *
- * The back button's slot is reserved even on the first step, where there is
- * nothing to go back to, so the primary button never changes width as the
- * publisher moves through the form.
+ * ── THE FIRST SCREEN HAS NOTHING BESIDE ITS ACTION ─────────────────────────
+ * It used to hold an empty slot where the back button would later sit, so the
+ * primary button started narrow and pushed to one side — visibly off-centre on
+ * the one screen everybody sees first. On the first step the action now fills
+ * the row and is centred; from the second step the back button joins it and the
+ * action takes the width that is left. Both rows are symmetrical: one button
+ * across the row, or a button and its square, with the same 12px between them.
  *
  * ── THE FACES SIT ABOVE THE BUTTONS, ALWAYS ────────────────────────────────
  * The stack of matching professionals has a fixed band at the top of the footer,
@@ -34,9 +38,12 @@ export default function PublishSliderFooter({
 }) {
   const primaryEnabled = isLast ? !publishing : !!canNext;
 
+  // One label for every forward move: the first screen is already the first step
+  // of the form, so "בואו נתחיל" was a second introduction where the publisher
+  // expected the way on.
   const label = isLast
     ? (publishing ? (publishingLabel || 'מפרסם…') : publishLabel)
-    : step === 0 ? 'בואו נתחיל' : 'לשלב הבא';
+    : 'לשלב הבא';
 
   return (
     <div style={{
@@ -91,7 +98,7 @@ export default function PublishSliderFooter({
       ) : null)}
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        {step > 0 ? (
+        {step > 0 && (
           <button
             type="button"
             onClick={onBack}
@@ -108,10 +115,6 @@ export default function PublishSliderFooter({
           >
             <ChevronRight size={24} strokeWidth={2.4} />
           </button>
-        ) : (
-          // The slot, kept empty: the primary button keeps its width and its
-          // position from the very first screen.
-          <div style={{ width: H, height: H, flexShrink: 0 }} aria-hidden="true" />
         )}
 
         <button

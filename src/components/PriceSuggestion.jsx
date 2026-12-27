@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Sparkles, Loader2, Search, Wrench, Package, ChevronLeft, ChevronRight, Check, RefreshCw } from 'lucide-react';
+import { Sparkles, Loader2, Search, Wrench, Package, ChevronLeft, ChevronRight, ChevronDown, Check, RefreshCw, Calculator } from 'lucide-react';
 import { useLanguage } from '@/lib/LanguageContext';
 import { useGlobalCategories, globalFieldChain } from '@/lib/brand/globalCategories';
 import { analyzePrice, getRateRange, priceSignature, peekPrice } from '@/lib/priceInsights';
@@ -103,6 +103,10 @@ export default function PriceSuggestion({
   const [status, setStatus] = useState(cachedOnMount ? 'ok' : 'loading');
   const [attempt, setAttempt] = useState(0);
   const [applied, setApplied] = useState(false);
+  // The step-by-step form shows the figure first and the calculation on request:
+  // a publisher who trusts the number never opens it, and one who does not can
+  // read exactly what the recommendation was built from.
+  const [explain, setExplain] = useState(false);
 
   useEffect(() => {
     if (!category || !ready) return;
@@ -280,6 +284,62 @@ export default function PriceSuggestion({
             {t('ps_range_label', 'טווח מחירים משוער')}:{' '}
             <span dir="ltr" style={{ fontWeight: 700, color: 'var(--text-1)' }}>{low}–{high} ₪{suffix}</span>
           </div>
+
+          {/* ── THE CALCULATION, ONE TAP AWAY ────────────────────────────────
+              The figure answers the question the screen asks, so it stays the
+              loudest thing here and the reasoning stays folded under it. Opening
+              it shows the same rows the long form always shows — what the task
+              was understood to be, what work it needs, the materials, the
+              confidence and the model's own short explanation — so the publisher
+              can see HOW the number was reached instead of taking it on trust. */}
+          {hasAnalysis && (
+            <div style={{ marginTop: 10 }}>
+              <button
+                type="button"
+                onClick={() => setExplain((v) => !v)}
+                aria-expanded={explain}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: 5, width: '100%',
+                  background: 'none', border: 'none', padding: '2px 0',
+                  cursor: 'pointer', minHeight: 'unset', minWidth: 'unset',
+                  fontSize: 12.5, fontWeight: 700, color: 'var(--brand-primary)',
+                  WebkitTapHighlightColor: 'transparent',
+                }}
+              >
+                <Calculator size={13} />
+                <span style={{ flex: 1, textAlign: isRTL ? 'right' : 'left' }}>
+                  {t('ps_how_calc', 'איך חישבנו את ההמלצה?')}
+                </span>
+                <ChevronDown
+                  size={15}
+                  style={{ transition: 'transform 0.18s ease', transform: explain ? 'rotate(180deg)' : 'none' }}
+                />
+              </button>
+
+              {explain && (
+                <div style={{
+                  marginTop: 8, paddingTop: 8,
+                  borderTop: '1px solid var(--border-2)',
+                }}>
+                  <AnalysisRow icon={<Search size={11} color="var(--brand-primary)" />} label={t('ps_identified')} value={result.identified} />
+                  <AnalysisRow icon={<Wrench size={11} color="var(--brand-primary)" />} label={t('ps_required')} value={result.requiredWork} />
+                  {hasMaterials && <AnalysisRow icon={<Package size={11} color="var(--brand-primary)" />} label={t('ps_materials')} value={materialsText} />}
+                  {String(result.reason || '').trim() && (
+                    <AnalysisRow icon={<Calculator size={11} color="var(--brand-primary)" />} label={t('ps_reason', 'הסבר החישוב')} value={result.reason} />
+                  )}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 6 }}>
+                    <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-2)' }}>{t('ps_confidence')}:</span>
+                    <span style={{ fontSize: 10.5, fontWeight: 700, background: conf.bg, color: conf.color, borderRadius: 999, padding: '1px 7px' }}>
+                      {t(conf.key, conf.label)}
+                    </span>
+                  </div>
+                  <div style={{ fontSize: 11, color: 'var(--text-2)', fontWeight: 400, lineHeight: 1.45, marginTop: 6 }}>
+                    {t('ps_estimate_only', 'זוהי הערכת מחיר בלבד, בהתאם לפרטים שהזנת. התקציב לבחירתך.')}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           <button
             type="button"

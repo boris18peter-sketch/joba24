@@ -56,13 +56,32 @@ export function useWorkerStats(category, city) {
   // The matching professionals themselves, not only how many there are: the
   // faces beside the count are drawn from this same list, so a number and a
   // stack of avatars can never describe two different sets of people.
-  const workers = useMemo(
-    () => matchingWorkers(me?.id ? pool.filter((u) => u.id !== me.id) : pool, globalMap, {
-      category: hasCategory ? category : null,
-      city: hasCity ? city : null,
-    }),
-    [pool, globalMap, hasCategory, category, hasCity, city, me?.id]
+  const poolForMe = useMemo(
+    () => (me?.id ? pool.filter((u) => u.id !== me.id) : pool),
+    [pool, me?.id]
   );
 
-  return { count: workers.length, hasCategory, hasCity, workers };
+  // The trade's professionals, and then the same list narrowed by the city.
+  const forTrade = useMemo(
+    () => matchingWorkers(poolForMe, globalMap, { category: hasCategory ? category : null, city: null }),
+    [poolForMe, globalMap, hasCategory, category]
+  );
+  const inCity = useMemo(
+    () => (hasCity
+      ? matchingWorkers(poolForMe, globalMap, { category: hasCategory ? category : null, city })
+      : forTrade),
+    [poolForMe, globalMap, hasCategory, category, hasCity, city, forTrade]
+  );
+
+  // ── A CITY THAT LEAVES NOBODY IS NOT AN EMPTY TRADE ───────────────────────
+  // The address field returns the municipality's official name ("תל אביב-יפו",
+  // "באר שבע") while a profile holds the everyday one, and a city written in a
+  // spelling the pool does not use emptied the whole band — the publisher was
+  // told nothing at all about a trade full of people. When the city finds nobody,
+  // the trade's own professionals are shown instead, and the line simply stops
+  // naming a city: it never claims someone is in a place they are not.
+  const cityApplied = hasCity && inCity.length > 0;
+  const workers = cityApplied ? inCity : forTrade;
+
+  return { count: workers.length, hasCategory, hasCity: cityApplied, workers };
 }
