@@ -57,9 +57,10 @@ export const isStandaloneApp =
 export function isUserVerified(user) {
   if (!user) return false;
   // `kyc_status` is only returned about yourself; another member's profile
-  // carries the boolean `is_verified`, which is the same verdict without the
-  // review state. Both must render the badge.
-  return user.kyc_status === 'approved' || user.is_verified === true;
+  // carries `is_kyc_verified`, the boolean form of that same verdict without the
+  // review state (see getPublicUserProfile). `is_verified` is the platform's
+  // email flag and stays as the last fallback for older records that predate it.
+  return user.kyc_status === 'approved' || user.is_kyc_verified === true || user.is_verified === true;
 }
 
 /**

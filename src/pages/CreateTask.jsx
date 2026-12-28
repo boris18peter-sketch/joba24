@@ -1601,6 +1601,15 @@ export default function CreateTask() {
   const closeForm = () => {
     // The DRAFT stays, so nothing typed is lost — the form resumes it on return.
     if (!isAuthenticated && !isGuest) enterGuestMode();
+    // ── A VISITOR CLOSES TO THE FEED, NOT TO THE PREVIOUS SCREEN ────────────
+    // This form is where the first-run flow ENDS, so "back" landed on the
+    // explainer screens — or, with a stored publish track, straight back into
+    // this form, which made the × look dead. Closing is closing: it opens the
+    // app. A signed-in user still returns to the screen they came from.
+    if (!isAuthenticated) {
+      navigate('/', { replace: true });
+      return;
+    }
     const idx = window.history.state?.idx ?? 0;
     if (idx > 0) navigate(-1);
     else navigate('/');

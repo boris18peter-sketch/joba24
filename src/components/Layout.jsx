@@ -889,11 +889,19 @@ export default function Layout() {
       if (location.pathname !== '/') navigate('/', { replace: true });
       return;
     }
+    // ── THE FIRST RUN IS THE ONLY THING THIS MAY DECIDE ────────────────────
+    // This used to send a returning visitor to `destinationForTrack(track)` on
+    // EVERY route — and for the publisher journey that destination is the
+    // publish FORM. So a visitor whose track was "publish" was dropped straight
+    // into the task form on every app open, and pressing the form's × put them
+    // back on "/" only for this effect to push them into the form again: the
+    // close button looked dead, and the only way out was wiping the app's
+    // storage. A visitor who has finished the first run now stays wherever they
+    // navigate to; the form is entered by their own tap, never by this gate.
     const seen = hasSeenFirstRun();
-    const destination = seen ? destinationForTrack(getOnboardingTrack()) : '/welcome';
-    bootMark('route', 'ok', `${seen ? 'returning' : 'first-run'} → ${destination}`);
-    if (location.pathname !== destination) {
-      navigate(destination, { replace: true });
+    bootMark('route', 'ok', seen ? 'returning' : 'first-run → /welcome');
+    if (!seen && location.pathname !== '/welcome') {
+      navigate('/welcome', { replace: true });
     }
   }, [isAuthenticated, effectiveGuest, isGuest, enterGuestMode, guestAccessEnabled, navigate, location.pathname]);
 

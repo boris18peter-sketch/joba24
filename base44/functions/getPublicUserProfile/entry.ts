@@ -27,6 +27,7 @@ Deno.serve(async (req) => {
           is_verified: demoUser.is_verified,
           is_phone_verified: false,
           kyc_status: demoUser.is_verified ? 'approved' : undefined,
+          is_kyc_verified: demoUser.is_verified === true,
           rating: demoUser.rating || 0,
           rating_count: demoUser.rating_count || 0,
           tasks_completed: demoUser.tasks_completed || 0,
@@ -155,6 +156,12 @@ Deno.serve(async (req) => {
         // two are returned only about yourself.
         is_phone_verified: isSelfView ? targetUser.is_phone_verified : undefined,
         kyc_status: isSelfView ? targetUser.kyc_status : undefined,
+        // ── THE VERDICT WITHOUT THE COMPLIANCE STATE ────────────────────────
+        // The trust score awards 40 points for an approved identity, and without
+        // this the public profile could not see that fact at all: the same
+        // account scored 97% on its own profile and 57% on its public one.
+        // A boolean says "approved or not" and never reveals pending/rejected.
+        is_kyc_verified: targetUser.kyc_status === 'approved',
         rating: computedRating,
         rating_count: computedRatingCount,
         tasks_completed: computedTasksCompleted,

@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { calculateTrustScore, getTrustLevel, getCompletedCount, getTrustLevelLabel } from '@/lib/trustScore';
+import { calculateTrustScore, getTrustLevel, getCompletedCount, getTrustLevelLabel, hasIdentityVerification } from '@/lib/trustScore';
 import { isUserVerified } from '@/lib/utils';
 import { Star, X, Shield, Briefcase, TrendingUp } from 'lucide-react';
 import VerifyModal from '@/components/VerifyModal';
@@ -107,7 +107,9 @@ function DetailsPopup({ user, reviews, tasks, trustScore, trustLevel, mainColor,
   const { t, isRTL } = useLanguage();
   const [showVerify, setShowVerify] = useState(false);
   const completedCount = getCompletedCount(tasks, user);
-  const verified = isUserVerified(user);
+  // The SAME fact the meter scores (see trustScore.js): the breakdown row must
+  // never award 40 points the percentage above it did not count.
+  const verified = hasIdentityVerification(user);
 
   // Prefer the denormalized rating, but fall back to the actual reviews so the
   // breakdown matches the meter even when the User fields are stale/wiped.

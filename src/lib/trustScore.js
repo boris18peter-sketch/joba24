@@ -36,12 +36,30 @@ export function getCompletedCount(tasks, user) {
   return counter || fromTasks;
 }
 
+/**
+ * Has this account passed identity verification (KYC)?
+ *
+ * ── WHY THIS IS NOT `kyc_status` ALONE ─────────────────────────────────────
+ * `kyc_status` is the owner's own compliance field: the User entity restricts it
+ * to the record owner and admins, so ANOTHER member's profile arrives without it
+ * and this score silently lost its 40 identity points there — the same account
+ * read 97% on its own profile and 57% on its public one.
+ *
+ * `is_kyc_verified` is the public endpoint's boolean form of that same verdict
+ * (true/false only, never "pending" or "rejected"), so every surface scores the
+ * identity exactly once, from the same fact.
+ */
+export function hasIdentityVerification(user) {
+  if (!user) return false;
+  return user.kyc_status === 'approved' || user.is_kyc_verified === true;
+}
+
 export function calculateTrustScore(user, { tasks = [], reviews = [] } = {}) {
   if (!user) return 0;
   let score = 0;
 
-  // Identity verification — KYC approved = full 40 pts (single source of truth: kyc_status)
-  if (user.kyc_status === 'approved') score += 40;
+  // Identity verification — KYC approved = full 40 pts
+  if (hasIdentityVerification(user)) score += 40;
 
   // Rating quality (30 pts)
   // The denormalized `rating`/`rating_count` fields can be out of sync (e.g.
