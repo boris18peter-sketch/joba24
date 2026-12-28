@@ -55,6 +55,7 @@ export default function PublishFirstStep({
   const reduce = useReducedMotion();
   const servicesRef = useRef(null);
   const descRef = useRef(null);
+  const railRef = useRef(null);
 
   const labelOf = (key, row, fallback) =>
     cleanLabel(localizedCategoryLabel(key, row, lang, t), fallback);
@@ -103,6 +104,16 @@ export default function PublishFirstStep({
     if (firstRender.current) { firstRender.current = false; return; }
     servicesRef.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' });
   }, [selectedRoot?.key, reduce]);
+
+  // ── "שנה" BRINGS THE CATEGORIES BACK INTO VIEW ────────────────────────────
+  // The rail was re-opened where the screen happened to be — usually down at the
+  // description — so the publisher tapped "שנה" and saw no change at all. The
+  // categories now come back to the top of the step, on the category that is
+  // already chosen (the rail itself scrolls to it).
+  useEffect(() => {
+    if (!railOpen) return;
+    railRef.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' });
+  }, [railOpen, reduce]);
 
   const prevHas = useRef(hasService);
   useEffect(() => {
@@ -165,12 +176,14 @@ export default function PublishFirstStep({
           </span>
         </button>
       ) : (
-        <CategoryCarousel
-          items={railItems}
-          onSelect={(key) => { setRailOpen(false); onPickCategory?.(key); }}
-          isRTL={isRTL}
-          selected={selectedRoot?.key || ''}
-        />
+        <div ref={railRef}>
+          <CategoryCarousel
+            items={railItems}
+            onSelect={(key) => { setRailOpen(false); onPickCategory?.(key); }}
+            isRTL={isRTL}
+            selected={selectedRoot?.key || ''}
+          />
+        </div>
       )}
 
       {/* ── 2. THE SERVICES OF THE CHOSEN CATEGORY ──────────────────────────
@@ -253,7 +266,7 @@ export default function PublishFirstStep({
               }}>
                 {descriptionRequired
                   ? 'בבחירת ״אחר׳ ספרו בקצרה מה צריך — בכתב או בהקלטה.'
-                  : 'תיאור קצר של העבודה עוזר לבעלי מקצוע מתאימים להבין את הצורך ולהגיש בקשה. אפשר גם להוסיף תמונה או הקלטה.'}
+                  : 'תיאור עוזר למצוא בעל מקצוע מתאים'}
               </p>
               {children}
             </div>

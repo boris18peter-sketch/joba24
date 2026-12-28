@@ -767,8 +767,14 @@ export default function CreateTask() {
       map: globalMap,
       currentKey: '',
     });
-    const next = match || rootServices[0];
-    if (!next) return;
+    // ── NO DEFAULT SERVICE IS EVER TICKED ──────────────────────────────────
+    // This used to fall back to the trade's first service, so the moment a
+    // category was opened one of its jobs already carried a check — it read as
+    // "you already answered this" and hid the real choice. Only a service the
+    // publisher's own WORDS name is filled in; otherwise the step waits for a
+    // deliberate tap.
+    if (!match) return;
+    const next = match;
     setForm((prev) => ({ ...prev, category: next, category_details: {} }));
     setCategoryDetails({});
     setExtraFieldsText('');

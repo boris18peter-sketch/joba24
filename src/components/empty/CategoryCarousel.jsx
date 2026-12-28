@@ -16,8 +16,23 @@ import { useEffect, useRef, useState } from 'react';
  */
 export default function CategoryCarousel({ items = [], onSelect, isRTL = true, selected = '' }) {
   const railRef = useRef(null);
+  const itemRefs = useRef({});
   const touchRef = useRef({ x: 0, y: 0, moved: false });
   const [scrollable, setScrollable] = useState(false);
+
+  // ── THE RAIL OPENS ON THE CATEGORY THAT IS ALREADY CHOSEN ─────────────────
+  // A caller that marks a selection ("the publish form's first step") gets the
+  // rail positioned at that tile. Without this, re-opening the rail — pressing
+  // "שנה" on a category far down the list — dropped the publisher back at the
+  // FIRST tile, so the category they were in was off screen and the rail looked
+  // like it had forgotten the choice. Instant, not smooth: this is where the
+  // rail already IS, not a journey across it.
+  useEffect(() => {
+    if (!selected) return;
+    const el = itemRefs.current[selected];
+    if (!el || typeof el.scrollIntoView !== 'function') return;
+    el.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'auto' });
+  }, [selected, items.length]);
 
   // A scroll hint only makes sense when there is really more to scroll to, so
   // the fade is attached only while the rail actually overflows.
@@ -84,6 +99,7 @@ export default function CategoryCarousel({ items = [], onSelect, isRTL = true, s
           <button
             key={key}
             type="button"
+            ref={(el) => { itemRefs.current[key] = el; }}
             onClick={() => handleSelect(key)}
             title={label}
             aria-pressed={selected ? active : undefined}
