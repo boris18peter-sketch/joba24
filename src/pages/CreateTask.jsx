@@ -664,7 +664,12 @@ export default function CreateTask() {
   // single long form. Both render the same blocks, in the same admin order,
   // with the same switches — so flipping the style can never change which
   // questions are asked, only how they are presented.
-  const isSliderForm = jobaSettings?.task_form_style === 'slider';
+  const formStyle = jobaSettings?.task_form_style || 'classic';
+  // 'tiles' is the step-by-step form that OPENS on the quick-pick screen: the
+  // category rail, that category's services and the description, one screen that
+  // grows. 'slider' keeps the plain step-by-step form exactly as it was.
+  const isTilesForm = formStyle === 'tiles';
+  const isSliderForm = formStyle === 'slider' || isTilesForm;
   // Picked up from the last session so a sign-in (or any reload) puts the
   // publisher back on the step they were on, not at the beginning. Only when
   // there is still work saved — a leftover step with no task behind it would
@@ -696,7 +701,7 @@ export default function CreateTask() {
     // The opening screen now asks the category, then the service, then for the
     // words — all on one screen. It IS the description step, so the description
     // leads the slider and every other step keeps the order the admin gave it.
-    if (!isSliderForm) return keys;
+    if (!isTilesForm) return keys;
     return keys.includes('description')
       ? ['description', ...keys.filter(k => k !== 'description')]
       : keys;
@@ -983,7 +988,7 @@ export default function CreateTask() {
     // Choosing a real service is enough to move on: the words are optional
     // because the choice already says what the job is. Only the catch-all asks
     // for a line, because nothing else can describe it.
-    if (wizardKey === 'description') {
+    if (wizardKey === 'description' && isTilesForm) {
       // A trade opened from a campaign link arrives as its ROOT key, which is a
       // section and not a task category: the service under it still has to be
       // chosen, exactly as the server requires.
@@ -2036,9 +2041,9 @@ export default function CreateTask() {
               <PublishDescriptionTools
                 recording={recording} transcribing={transcribing}
                 onToggleRecording={recording ? stopRecording : startRecording}
-                // The step-by-step form chooses the category on tiles above this
+                // The quick-pick form chooses the category on tiles above this
                 // field, so the inline picker would be the same question twice.
-                showCategory={!isSliderForm}
+                showCategory={!isTilesForm}
                 category={form.category} allowHistorical={isEditMode}
                 onRootChange={setRootKey} resolveRoot={serviceForRoot}
                 onCategoryChange={handleCategoryPick}
@@ -2338,15 +2343,18 @@ export default function CreateTask() {
               stepKey={wizardKey}
               fieldOn={fieldOn}
               hasCategory={!!form.category}
-              hideHint={wizardKey === 'description'}
+              hideHint={isTilesForm && wizardKey === 'description'}
             >
-              {wizardKey === 'description' ? (
-                // The opening screen: category, then service, then the words —
-                // one screen that grows with the publisher's own choices.
+              {wizardKey === 'description' && isTilesForm ? (
+                // The opening screen: category rail, then that category's
+                // services, then the words — one screen that grows with the
+                // publisher's own choices.
                 <PublishFirstStep
                   rootGroups={rootGroups}
                   globalMap={globalMap}
                   category={form.category}
+                  activeRoot={rootKey}
+                  descriptionRequired={isOtherCategoryKey(form.category)}
                   onPickCategory={pickCategoryTile}
                   onPickService={handleCategoryPick}
                 >
@@ -2455,7 +2463,7 @@ export default function CreateTask() {
               // A defined service is enough to leave this screen: the choice
               // itself writes the one sentence that is already true, so the task
               // stays publishable without a word being typed.
-              seedDescriptionFromChoice();
+              if (isTilesForm) seedDescriptionFromChoice();
               serviceSync.sync();
             }
             setStepIdx(i => Math.min(wizardTotal - 1, i + 1));

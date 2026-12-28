@@ -14,7 +14,7 @@ import { useEffect, useRef, useState } from 'react';
  * category sits at the right edge and the rail scrolls leftwards, which the
  * browser does natively once `dir="rtl"` is in effect.
  */
-export default function CategoryCarousel({ items = [], onSelect, isRTL = true }) {
+export default function CategoryCarousel({ items = [], onSelect, isRTL = true, selected = '' }) {
   const railRef = useRef(null);
   const touchRef = useRef({ x: 0, y: 0, moved: false });
   const [scrollable, setScrollable] = useState(false);
@@ -75,12 +75,18 @@ export default function CategoryCarousel({ items = [], onSelect, isRTL = true })
           WebkitMaskImage: fade,
         }}
       >
-        {items.map(({ key, label, Icon, count = 0 }) => (
+        {items.map(({ key, label, Icon, count = 0 }) => {
+          // `selected` is optional: a rail that only NAVIGATES (the feed) passes
+          // nothing, and a rail that also shows which section is open (the
+          // publish form's first screen) passes its key.
+          const active = !!selected && selected === key;
+          return (
           <button
             key={key}
             type="button"
             onClick={() => handleSelect(key)}
             title={label}
+            aria-pressed={selected ? active : undefined}
             className="j-cat-item"
             style={{
               flex: '0 0 auto',
@@ -94,10 +100,11 @@ export default function CategoryCarousel({ items = [], onSelect, isRTL = true })
               position: 'relative',
               width: 46, height: 46, borderRadius: 15, flexShrink: 0,
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              background: 'var(--surface-2)',
-              border: '1px solid var(--border-1)',
+              background: active ? 'var(--brand-primary-light)' : 'var(--surface-2)',
+              border: `1.5px solid ${active ? 'var(--brand-primary)' : 'var(--border-1)'}`,
               boxShadow: 'var(--shadow-xs)',
               color: 'var(--brand-primary)',
+              transition: 'background 0.16s, border-color 0.16s',
             }}>
               <Icon size={21} strokeWidth={1.9} />
               {/* How many professionals offer this section right now — the live
@@ -136,14 +143,15 @@ export default function CategoryCarousel({ items = [], onSelect, isRTL = true })
               <span style={{
                 display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
                 overflow: 'hidden', wordBreak: 'break-word',
-                fontSize: 11.5, fontWeight: 700, lineHeight: 1.28,
-                color: 'var(--text-2)', textAlign: 'center', maxWidth: '100%',
+                fontSize: 11.5, fontWeight: active ? 800 : 700, lineHeight: 1.28,
+                color: active ? 'var(--text-1)' : 'var(--text-2)', textAlign: 'center', maxWidth: '100%',
               }}>
                 {label}
               </span>
             </span>
           </button>
-        ))}
+          );
+        })}
       </div>
 
       <style>{`

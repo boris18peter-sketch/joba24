@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Check } from 'lucide-react';
 import { categoryIcon } from '@/components/empty/categoryIcons';
+import CategoryCarousel from '@/components/empty/CategoryCarousel';
 import { localizedCategoryLabel } from '@/lib/brand/categoryLabels';
 import { useLanguage } from '@/lib/LanguageContext';
 
@@ -44,11 +45,13 @@ export default function PublishFirstStep({
   rootGroups = [],
   globalMap,
   category = '',
+  activeRoot = '',
+  descriptionRequired = false,
   onPickCategory,
   onPickService,
   children,
 }) {
-  const { t, lang } = useLanguage();
+  const { t, lang, isRTL } = useLanguage();
   const reduce = useReducedMotion();
   const servicesRef = useRef(null);
   const descRef = useRef(null);
@@ -56,8 +59,15 @@ export default function PublishFirstStep({
   const labelOf = (key, row, fallback) =>
     cleanLabel(localizedCategoryLabel(key, row, lang, t), fallback);
 
+  // Which category is open: the one the task is filed under, else the one the
+  // publisher tapped, else the FIRST one — so the screen opens on a real
+  // category with its services already showing, and the first tap is the
+  // service itself.
   const selectedRoot =
-    rootGroups.find((g) => g.key === category || g.services?.some((s) => s.value === category)) || null;
+    rootGroups.find((g) => g.key === category || g.services?.some((s) => s.value === category))
+    || rootGroups.find((g) => g.key === activeRoot)
+    || rootGroups[0]
+    || null;
   const services = selectedRoot?.services || [];
   // A task can arrive with a category that is no longer offered (an edit of an
   // old task, a historical Brand service). The description still belongs on
@@ -87,6 +97,14 @@ export default function PublishFirstStep({
     return () => clearTimeout(timer);
   }, [hasService, reduce]);
 
+  // One tile per category, in the catalogue's own order — the rail never sorts
+  // or renames anything, so it matches the feed exactly.
+  const railItems = rootGroups.map((group) => ({
+    key: group.key,
+    label: labelOf(group.key, globalMap?.[group.key], group.label),
+    Icon: categoryIcon(group.key, globalMap),
+  }));
+
   const openSection = {
     initial: { height: 0, opacity: 0 },
     animate: { height: 'auto', opacity: 1 },
@@ -99,73 +117,17 @@ export default function PublishFirstStep({
 
   return (
     <div>
-      {/* ── 1. THE CATEGORIES ───────────────────────────────────────────────
-          The same catalogue, the same line icons and the same tile language the
-          rest of the app uses, so a category looks identical here and in the
-          feed. Four to a row keeps the whole list above the fold on a phone. */}
-      <div
-        role="group"
-        aria-label="בחירת קטגוריה"
-        style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '10px 8px' }}
-      >
-        {rootGroups.map((group, index) => {
-          const Icon = categoryIcon(group.key, globalMap);
-          const active = selectedRoot?.key === group.key;
-          return (
-            <motion.button
-              key={group.key}
-              type="button"
-              onClick={() => onPickCategory?.(group.key)}
-              aria-pressed={active}
-              initial={reduce ? false : { opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={
-                reduce
-                  ? { duration: 0 }
-                  : { duration: 0.22, delay: Math.min(index * 0.02, 0.24), ease: [0.32, 0.72, 0, 1] }
-              }
-              style={{
-                display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6,
-                padding: 0, background: 'none', border: 'none', cursor: 'pointer',
-                fontFamily: 'inherit', minWidth: 0,
-                WebkitTapHighlightColor: 'transparent',
-              }}
-            >
-              <span style={{
-                position: 'relative',
-                width: 46, height: 46, borderRadius: 15, flexShrink: 0,
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                background: active ? 'var(--brand-primary-light)' : 'var(--surface-2)',
-                border: `1.5px solid ${active ? 'var(--brand-primary)' : 'var(--border-1)'}`,
-                color: active ? 'var(--brand-primary)' : 'var(--text-2)',
-                transition: 'background 0.16s, border-color 0.16s, color 0.16s',
-              }}>
-                <Icon size={20} strokeWidth={1.9} />
-                {active && (
-                  <span style={{
-                    position: 'absolute', top: -5, insetInlineEnd: -5,
-                    width: 17, height: 17, borderRadius: '50%',
-                    background: 'var(--brand-primary)',
-                    border: '2px solid var(--pub-bg)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  }}>
-                    <Check size={9} color="#ffffff" strokeWidth={3.4} />
-                  </span>
-                )}
-              </span>
-              <span style={{
-                display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
-                overflow: 'hidden', wordBreak: 'break-word',
-                minHeight: 30, fontSize: 11.5, lineHeight: 1.28, textAlign: 'center',
-                fontWeight: active ? 800 : 700,
-                color: active ? 'var(--text-1)' : 'var(--text-2)',
-              }}>
-                {labelOf(group.key, globalMap?.[group.key], group.label)}
-              </span>
-            </motion.button>
-          );
-        })}
-      </div>
+      {/* ── 1. THE CATEGORIES — THE FEED'S OWN RAIL ─────────────────────────
+          Exactly the rail the feed uses: the same tiles, the same line icons and
+          the same deliberate peek of the next one, scrolling sideways. The open
+          category is marked, and its services are already on screen underneath,
+          so the publisher's first tap is the service itself. */}
+      <CategoryCarousel
+        items={railItems}
+        onSelect={(key) => onPickCategory?.(key)}
+        isRTL={isRTL}
+        selected={selectedRoot?.key || ''}
+      />
 
       {/* ── 2. THE SERVICES OF THE CHOSEN CATEGORY ──────────────────────────
           Only what the category actually offers, as chips that take exactly the
@@ -224,11 +186,44 @@ export default function PublishFirstStep({
       {/* ── 3. THE WORDS AND THE MEDIA ──────────────────────────────────────
           The description section exactly as it already is — field, photos,
           video, dictation and the existing AI help — only now it arrives after
-          the choice instead of in front of it. */}
+          the choice instead of in front of it.
+
+          It carries its own heading, because the screen no longer says the
+          words are optional anywhere else: without one, an empty box under the
+          chips read as a required step the publisher could not skip. The pill
+          says which of the two it is, in one word. */}
       <AnimatePresence initial={false}>
         {hasService && (
           <motion.div key="description" ref={descRef} {...openSection}>
-            <div style={{ paddingTop: 22 }}>{children}</div>
+            <div style={{ paddingTop: 22 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <h3 style={{
+                  margin: 0, fontSize: 17, fontWeight: 800,
+                  letterSpacing: -0.3, color: 'var(--text-1)',
+                }}>
+                  תיאור המשימה
+                </h3>
+                <span style={{
+                  display: 'inline-flex', alignItems: 'center',
+                  height: 21, padding: '0 9px', borderRadius: 999,
+                  fontSize: 11.5, fontWeight: 800,
+                  background: descriptionRequired ? 'var(--color-warning-bg)' : 'var(--surface-3)',
+                  color: descriptionRequired ? 'var(--color-warning)' : 'var(--text-2)',
+                  border: `1px solid ${descriptionRequired ? 'var(--color-warning-border)' : 'var(--border-1)'}`,
+                }}>
+                  {descriptionRequired ? 'חובה' : 'לא חובה'}
+                </span>
+              </div>
+              <p style={{
+                margin: '7px 0 11px', fontSize: 13.5, lineHeight: 1.5,
+                color: 'var(--text-2)',
+              }}>
+                {descriptionRequired
+                  ? 'בבחירת ״אחר׳ ספרו בקצרה מה צריך — בכתב או בהקלטה.'
+                  : 'אפשר לכתוב, להקליט או להוסיף תמונה. אפשר גם לדלג ולעבור הלאה.'}
+              </p>
+              {children}
+            </div>
           </motion.div>
         )}
       </AnimatePresence>

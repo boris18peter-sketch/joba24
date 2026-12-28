@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
-import { ClipboardList, Save, RotateCcw, Loader2, AlertTriangle, ChevronUp, ChevronDown, MoveVertical, Layers } from 'lucide-react';
+import { ClipboardList, Save, RotateCcw, Loader2, AlertTriangle, ChevronUp, ChevronDown, MoveVertical, Layers, LayoutGrid } from 'lucide-react';
 import { toast } from 'sonner';
 import { Switch } from '@/components/ui/switch';
 import {
@@ -58,7 +58,8 @@ export default function TaskFormFieldsTab() {
     }
     setDraft(merged);
     setOrder(taskFormSectionOrder(settingsRecord));
-    setFormStyle(settingsRecord.task_form_style === 'slider' ? 'slider' : 'classic');
+    const style = settingsRecord.task_form_style;
+    setFormStyle(style === 'slider' || style === 'tiles' ? style : 'classic');
     setHasChanges(false);
   }, [settingsRecord]);
 
@@ -142,15 +143,16 @@ export default function TaskFormFieldsTab() {
       <div style={{ marginBottom: 14 }}>
         <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text-1)', marginBottom: 3 }}>סוג הטופס</div>
         <div style={{ fontSize: 11.5, color: 'var(--text-2)', lineHeight: 1.55, marginBottom: 8 }}>
-          שני הסוגים שואלים בדיוק את אותן שאלות. ההבדל היחיד הוא איך הן מוצגות למפרסם.
+          כל הסוגים שואלים בדיוק את אותן שאלות. ההבדל היחיד הוא איך הן מוצגות למפרסם.
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
           {[
             { key: 'classic', label: 'טופס רגיל', desc: 'כל השאלות בטופס אחד ארוך' },
             { key: 'slider', label: 'טופס סליידר', desc: 'שלב אחרי שלב, שאלה-שאלה' },
+            { key: 'tiles', label: 'טופס בחירה מהירה', desc: 'קוביות קטגוריה בגלילה, השירותים שלהן ותיאור — במסך אחד' },
           ].map(opt => {
             const active = formStyle === opt.key;
-            const Icon = opt.key === 'slider' ? Layers : ClipboardList;
+            const Icon = opt.key === 'classic' ? ClipboardList : opt.key === 'slider' ? Layers : LayoutGrid;
             return (
               <button
                 key={opt.key}
