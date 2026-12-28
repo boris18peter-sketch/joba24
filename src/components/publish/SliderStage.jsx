@@ -27,7 +27,7 @@ import PublishStepIntro from '@/components/publish/PublishStepIntro';
  * content ever changes height mid-transition.
  */
 export default function SliderStage({
-  step, isRTL, stepKey, fieldOn, hasCategory, children,
+  step, isRTL, stepKey, fieldOn, hasCategory, hideHint = false, children,
 }) {
   const reduceMotion = useReducedMotion();
   const prevStep = useRef(step);
@@ -50,7 +50,7 @@ export default function SliderStage({
         paddingBottom: 28,
       }}
     >
-      <PublishStepIntro stepKey={stepKey} fieldOn={fieldOn} hasCategory={hasCategory} />
+      <PublishStepIntro stepKey={stepKey} fieldOn={fieldOn} hasCategory={hasCategory} hideHint={hideHint} />
       <div className="j-step-body" style={{ marginTop: 24 }}>
         {children}
       </div>

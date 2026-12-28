@@ -14,14 +14,17 @@ import { wizardCopy } from '@/lib/publishWizardCopy';
  * The hint is written only where the question genuinely cannot stand alone (the
  * price, where "you set the number" is the whole point of the screen).
  */
-export default function PublishStepIntro({ stepKey, fieldOn, hasCategory }) {
+export default function PublishStepIntro({ stepKey, fieldOn, hasCategory, hideHint = false }) {
   const { title, hint } = wizardCopy(stepKey, fieldOn, hasCategory);
   if (!title) return null;
 
   return (
     <div>
       <h2 className="j-step-title">{title}</h2>
-      {hint && <p className="j-step-hint">{hint}</p>}
+      {/* The opening screen shows its categories immediately under the question,
+          so a line of explanation between the two would sit in the way of the
+          first thing there is to press. */}
+      {!hideHint && hint && <p className="j-step-hint">{hint}</p>}
     </div>
   );
 }

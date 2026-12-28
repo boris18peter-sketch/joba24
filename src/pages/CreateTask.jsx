@@ -50,6 +50,7 @@ import PublishSliderHeader from '@/components/publish/PublishSliderHeader';
 import PublishLocationSection from '@/components/publish/PublishLocationSection';
 import { useSliderKeyboard } from '@/hooks/useSliderKeyboard';
 import SliderStage from '@/components/publish/SliderStage';
+import PublishFirstStep from '@/components/publish/PublishFirstStep';
 import PriceSection from '@/components/publish/PriceSection';
 import CategoryServiceSelector from '@/components/CategoryServiceSelector';
 import usePricePrefetch from '@/hooks/usePricePrefetch';
@@ -553,12 +554,53 @@ export default function CreateTask() {
   // A new category starts a new task: the old answers and the auto-written
   // sentence go, and the description follows the new choice from here.
   const handleCategoryPick = (val) => {
+    // A sentence this form wrote for the PREVIOUS choice goes with it — but only
+    // while it is still untouched, so words the publisher edited are never lost.
+    if (seededRef.current && form.description === seededRef.current) set('description', '');
+    seededRef.current = '';
     set('category', val);
     setCategoryDetails({});
     setExtraFieldsText('');
     set('category_details', {});
     setModerationErrors(p => ({ ...p, categoryMismatch: null }));
     autoDescription.resetForCategory();
+  };
+
+  // A tile chooses the CATEGORY, a chip the SERVICE under it; a category that is
+  // its only service is chosen in one tap.
+  const pickCategoryTile = (key) => {
+    // Tapping the tile that is already open keeps the service chosen under it —
+    // a highlight is not a reset button.
+    const openRoot = (rootGroups || []).find(r => r.key === form.category
+      || (r.services || []).some(s => s.value === form.category))?.key;
+    if (openRoot === key) return;
+    const group = (rootGroups || []).find(r => r.key === key);
+    const services = group?.services || [];
+    const direct = services.length === 1 && services[0].value === key;
+    setRootKey(key);
+    handleCategoryPick(direct ? key : '');
+  };
+
+  // The words the chosen service already implies, so moving on without typing
+  // still leaves a task that can be published. Only ever written into an EMPTY
+  // field: text the publisher wrote is never touched.
+  const chosenServiceLabel = useMemo(() => {
+    const group = (rootGroups || []).find(r => (r.services || []).some(s => s.value === form.category));
+    const raw = group?.services.find(s => s.value === form.category)?.label
+      || globalMap?.[form.category]?.label || '';
+    return String(raw).replace(/^[^\p{L}\p{N}]+/u, '').trim();
+  }, [rootGroups, form.category, globalMap]);
+
+  // The sentence this form wrote itself, so a changed choice can take it back
+  // without ever touching text the publisher typed.
+  const seededRef = useRef('');
+
+  const seedDescriptionFromChoice = () => {
+    if (String(form.description || '').trim()) return;
+    if (!form.category || isOtherCategoryKey(form.category) || !chosenServiceLabel) return;
+    const sentence = `צריך עזרה ב${chosenServiceLabel}`;
+    seededRef.current = sentence;
+    set('description', sentence);
   };
 
   // ── Schedule ↔ price synchronization ──
@@ -647,8 +689,21 @@ export default function CreateTask() {
   // exactly the rule the card itself follows, which is what stops the slider
   // from ever showing an empty step.
   const STEP_CONTAINERS = { schedule: ['expiry', 'urgency', 'exact_datetime'] };
-  const wizardSectionKeys = sectionOrder.filter(key =>
-    (STEP_CONTAINERS[key] || [key]).some(fieldOn));
+  const wizardSectionKeys = (() => {
+    const keys = sectionOrder.filter(key =>
+      (STEP_CONTAINERS[key] || [key]).some(fieldOn));
+    // ── THE FIRST SCREEN LEADS, AND IT IS THE DESCRIPTION'S ─────────────────
+    // The opening screen now asks the category, then the service, then for the
+    // words — all on one screen. It IS the description step, so the description
+    // leads the slider and every other step keeps the order the admin gave it.
+    if (!isSliderForm) return keys;
+    return keys.includes('description')
+      ? ['description', ...keys.filter(k => k !== 'description')]
+      : keys;
+  })();
+  // The catch-all trade ("אחר") has no service to stand in for the words, so it
+  // is the one choice that genuinely has to be described.
+  const isOtherCategoryKey = (key) => key === 'other' || /_other$/.test(key || '');
   // ── THE SERVICE IS NOT A STEP ANY MORE ────────────────────────────────────
   // Choosing a category used to be the slider's first screen: a taxonomy
   // question asked before the publisher had written a word about the job, and
@@ -693,59 +748,12 @@ export default function CreateTask() {
   const sliderRootRef = useRef(null);
   useSliderKeyboard(sliderRootRef);
 
-  // ── THE FORM OPENS WITH THE CARET ALREADY IN THE FIELD ────────────────────
-  // The first step asks what needs doing, so the publisher should be able to
-  // start typing the moment the form appears instead of tapping a box first.
-  // Deliberately ONCE per form: if they dismiss the keyboard, nothing may bring
-  // it back. Editing or reposting an existing task never autofocuses — those
-  // forms open with text already in them and the keyboard would cover it.
-  const autoFocusedRef = useRef(false);
-  useEffect(() => {
-    // Only the screen that actually HOLDS the description: the form can open on
-    // a saved step, and there is nothing to type there. Once the description has
-    // been focused, this never runs again — a keyboard the publisher dismissed
-    // must stay dismissed.
-    if (!isSliderForm || isEditMode || isRepost || wizardKey !== 'description' || autoFocusedRef.current) return;
-    autoFocusedRef.current = true;
-
-    let tries = 0;
-    let timer = 0;
-    const grab = () => {
-      const field = fieldRefs.description.current?.querySelector('textarea');
-      if (!field) {
-        // The step can mount a beat after the form does; keep asking, briefly.
-        if (tries++ < 15) timer = setTimeout(grab, 100);
-        return;
-      }
-      field.focus({ preventScroll: true });
-      // A webview that refused the focus is retried a few times and then left
-      // alone: the publisher's own tap is always one gesture away.
-      if (document.activeElement !== field && tries++ < 15) timer = setTimeout(grab, 120);
-    };
-    timer = setTimeout(grab, 50);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSliderForm, isEditMode, isRepost, wizardKey]);
-
-  // ── iOS WILL NOT OPEN A KEYBOARD WITHOUT A GESTURE ────────────────────────
-  // The focus above is enough on Android and on a computer; Safari refuses a
-  // keyboard it was not asked for by a touch. So the FIRST touch on the step's
-  // own surface — never on a control — gives it one, and the publisher starts
-  // typing without having to find the field first.
-  useEffect(() => {
-    if (!isSliderForm || isEditMode || isRepost) return;
-    const scroller = wizardScrollRef.current;
-    if (!scroller) return;
-    const onDown = (e) => {
-      if (e.target?.closest?.('button, a, input, textarea, select, label')) return;
-      const field = fieldRefs.description.current?.querySelector('textarea');
-      if (field && document.activeElement !== field) field.focus({ preventScroll: true });
-      scroller.removeEventListener('pointerdown', onDown, true);
-    };
-    scroller.addEventListener('pointerdown', onDown, true);
-    return () => scroller.removeEventListener('pointerdown', onDown, true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSliderForm, isEditMode, isRepost]);
+  // ── THE KEYBOARD IS NEVER TAKEN ───────────────────────────────────────────
+  // The form used to open with the caret already in the description field. The
+  // first screen now asks the category first, so an automatic keyboard would
+  // cover the very tiles the publisher is choosing from — and the description
+  // field does not even exist until a service is picked. Every field is
+  // focused by the publisher's own tap, and by nothing else.
 
   // The admin can turn a section off while a publisher is mid-form; the step
   // list shrinks under them, so the index is pulled back to a real step.
@@ -971,6 +979,22 @@ export default function CreateTask() {
   // disabled state and the sentence under it can never disagree.
   const wizardMissing = (() => {
     if (!wizardKey) return '';
+    // ── THE FIRST SCREEN IS ANSWERED BY A SERVICE, NOT BY TYPING ────────────
+    // Choosing a real service is enough to move on: the words are optional
+    // because the choice already says what the job is. Only the catch-all asks
+    // for a line, because nothing else can describe it.
+    if (wizardKey === 'description') {
+      // A trade opened from a campaign link arrives as its ROOT key, which is a
+      // section and not a task category: the service under it still has to be
+      // chosen, exactly as the server requires.
+      const group = (rootGroups || []).find(r => r.key === form.category
+        || (r.services || []).some(s => s.value === form.category));
+      const servicePending = !!group && group.key === form.category && (group.services || []).length > 1;
+      if (!form.category) return 'בחירת קטגוריה ושירות';
+      if (servicePending) return 'בחירת שירות';
+      if (isOtherCategoryKey(form.category) && !String(form.description || '').trim()) return 'תיאור קצר';
+      return '';
+    }
     if (!requiredFieldOrder().includes(wizardKey)) return '';
     if (requiredValues()[wizardKey]) return '';
     return TASK_FORM_SECTIONS.find(s => s.key === wizardKey)?.label || 'מילוי השדה';
@@ -2012,6 +2036,9 @@ export default function CreateTask() {
               <PublishDescriptionTools
                 recording={recording} transcribing={transcribing}
                 onToggleRecording={recording ? stopRecording : startRecording}
+                // The step-by-step form chooses the category on tiles above this
+                // field, so the inline picker would be the same question twice.
+                showCategory={!isSliderForm}
                 category={form.category} allowHistorical={isEditMode}
                 onRootChange={setRootKey} resolveRoot={serviceForRoot}
                 onCategoryChange={handleCategoryPick}
@@ -2311,8 +2338,21 @@ export default function CreateTask() {
               stepKey={wizardKey}
               fieldOn={fieldOn}
               hasCategory={!!form.category}
+              hideHint={wizardKey === 'description'}
             >
-              {wizardKey ? sections[wizardKey] : null}
+              {wizardKey === 'description' ? (
+                // The opening screen: category, then service, then the words —
+                // one screen that grows with the publisher's own choices.
+                <PublishFirstStep
+                  rootGroups={rootGroups}
+                  globalMap={globalMap}
+                  category={form.category}
+                  onPickCategory={pickCategoryTile}
+                  onPickService={handleCategoryPick}
+                >
+                  {sections.description}
+                </PublishFirstStep>
+              ) : (wizardKey ? sections[wizardKey] : null)}
             </SliderStage>
           )
           : sectionOrder.map(key => (sections[key] ? <React.Fragment key={key}>{sections[key]}</React.Fragment> : null))}
@@ -2411,7 +2451,13 @@ export default function CreateTask() {
             // the text existed. Settling it on the way out is also the visible
             // proof that the description decides: the price that follows is for
             // the trade the publisher actually described.
-            if (wizardSectionKeys[stepIdx] === 'description') serviceSync.sync();
+            if (wizardSectionKeys[stepIdx] === 'description') {
+              // A defined service is enough to leave this screen: the choice
+              // itself writes the one sentence that is already true, so the task
+              // stays publishable without a word being typed.
+              seedDescriptionFromChoice();
+              serviceSync.sync();
+            }
             setStepIdx(i => Math.min(wizardTotal - 1, i + 1));
           }}
           onPublish={handleSubmit}

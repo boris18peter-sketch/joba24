@@ -14,6 +14,9 @@ import { useLanguage } from '@/lib/LanguageContext';
  */
 export default function PublishDescriptionTools({
   recording, transcribing, onToggleRecording,
+  // The step-by-step form asks the category on its own tiles above the field, so
+  // it switches the inline picker off rather than asking the same thing twice.
+  showCategory = true,
   category, onCategoryChange, allowHistorical, onRootChange, resolveRoot,
 }) {
   const { t } = useLanguage();
@@ -42,14 +45,16 @@ export default function PublishDescriptionTools({
           : recording ? <MicOff size={16} strokeWidth={2.2} /> : <Mic size={16} strokeWidth={2.2} />}
       </button>
 
-      <CategoryServiceSelector
-        compact
-        value={category}
-        allowHistorical={allowHistorical}
-        onRootChange={onRootChange}
-        resolveRoot={resolveRoot}
-        onChange={onCategoryChange}
-      />
+      {showCategory && (
+        <CategoryServiceSelector
+          compact
+          value={category}
+          allowHistorical={allowHistorical}
+          onRootChange={onRootChange}
+          resolveRoot={resolveRoot}
+          onChange={onCategoryChange}
+        />
+      )}
     </>
   );
 }
