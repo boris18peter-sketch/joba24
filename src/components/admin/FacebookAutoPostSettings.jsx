@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
-import { Facebook, Loader2, CheckCircle2, AlertCircle, RefreshCw, Send, Link2, ExternalLink } from 'lucide-react';
+import { Facebook, Loader2, CheckCircle2, AlertCircle, RefreshCw, Send, Link2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Switch } from '@/components/ui/switch';
 
@@ -12,7 +12,7 @@ export default function FacebookAutoPostSettings({ settingsRecord }) {
   const [autoPost, setAutoPost] = useState(settingsRecord?.facebook_auto_post_enabled === true);
 
   // List pages from Facebook
-  const { data: pagesData, isLoading: pagesLoading, refetch: refetchPages } = useQuery({
+  const { data: pagesData, isLoading: pagesLoading, refetch: refetchPages, isError: pagesError } = useQuery({
     queryKey: ['fb_pages'],
     queryFn: async () => {
       const res = await base44.functions.invoke('facebookPagesManager', { action: 'list' });
@@ -20,6 +20,9 @@ export default function FacebookAutoPostSettings({ settingsRecord }) {
     },
     staleTime: 60000,
     refetchOnWindowFocus: false,
+    // A failed list IS the answer ("the grant is gone"), not something to retry
+    // three times before saying so.
+    retry: false,
   });
 
   const pages = pagesData?.pages || [];
@@ -62,6 +65,29 @@ export default function FacebookAutoPostSettings({ settingsRecord }) {
       toast.error('שגיאה בשמירה: ' + (e.message || ''));
       setAutoPost(!checked);
     }
+  };
+
+  // ── THE TASKS THAT WERE MISSED WHILE THE CONNECTION WAS DOWN ──────────────
+  // Auto-post fires on creation only, so a task published during an outage is
+  // never retried on its own. This runs those tasks through the same post path
+  // (max 10, two weeks back, open tasks only).
+  const handleRetryMissed = async () => {
+    if (!savedPageId) { toast.error('בחר עמוד תחילה'); return; }
+    setLoading(true);
+    try {
+      const res = await base44.functions.invoke('facebookPagesManager', { action: 'retry' });
+      const data = res.data || {};
+      if (data.error) { toast.error(data.error); return; }
+      if (!data.attempted) {
+        toast.success(`אין משימות שפוספסו (${data.already_posted || 0} כבר פורסמו)`);
+        return;
+      }
+      toast.success(`פורסמו ${data.posted} מתוך ${data.attempted} משימות`);
+      await refetchPages();
+    } catch (e) {
+      toast.error('שגיאה: ' + (e.message || ''));
+    }
+    setLoading(false);
   };
 
   const handleTestPost = async () => {
@@ -108,14 +134,33 @@ export default function FacebookAutoPostSettings({ settingsRecord }) {
         </button>
       </div>
 
-      {/* Connection status */}
-      <div style={{
-        display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', borderRadius: 10,
-        background: '#f0fdf4', border: '1px solid #bbf7d0', marginBottom: 10,
-      }}>
-        <CheckCircle2 size={14} color="#16a34a" />
-        <span style={{ fontSize: 12, fontWeight: 700, color: '#15803d' }}>פייסבוק מחובר</span>
-      </div>
+      {/* ── CONNECTION STATUS IS READ, NOT ASSUMED ─────────────────────────
+          This said "פייסבוק מחובר" in green even after the Facebook grant had
+          been revoked — the Page stopped receiving posts and the one screen that
+          could have said so reported everything was fine. The status now follows
+          the real answer from Facebook. */}
+      {pagesError ? (
+        <div style={{
+          display: 'flex', alignItems: 'flex-start', gap: 8, padding: '8px 12px', borderRadius: 10,
+          background: '#fef2f2', border: '1px solid #fecaca', marginBottom: 10,
+        }}>
+          <AlertCircle size={14} color="#dc2626" style={{ flexShrink: 0, marginTop: 1 }} />
+          <div>
+            <div style={{ fontSize: 12, fontWeight: 800, color: '#b91c1c' }}>החיבור לפייסבוק פג</div>
+            <div style={{ fontSize: 11, color: '#991b1b', marginTop: 2, lineHeight: 1.4 }}>
+              ההרשאה בוטלה או שפג תוקפה. יש לחבר את הרשאת Facebook Pages מחדש, ואז ללחוץ על הכפתור למטה כדי לפרסם את המשימות שפוספסו.
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div style={{
+          display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', borderRadius: 10,
+          background: '#f0fdf4', border: '1px solid #bbf7d0', marginBottom: 10,
+        }}>
+          <CheckCircle2 size={14} color="#16a34a" />
+          <span style={{ fontSize: 12, fontWeight: 700, color: '#15803d' }}>פייסבוק מחובר</span>
+        </div>
+      )}
 
       {/* Page selector */}
       <div style={{ marginBottom: 10 }}>
@@ -209,6 +254,22 @@ export default function FacebookAutoPostSettings({ settingsRecord }) {
         }}
       >
         {loading ? <Loader2 size={15} className="animate-spin" /> : <><Send size={14} /> פרסם פוסט בדיקה</>}
+      </button>
+
+      {/* Publish the tasks that were missed while the connection was down */}
+      <button
+        onClick={handleRetryMissed}
+        disabled={loading || !savedPageId}
+        style={{
+          width: '100%', height: 40, borderRadius: 11, marginTop: 8,
+          border: '1.5px solid var(--border-1)',
+          background: (loading || !savedPageId) ? '#e5e7eb' : 'var(--surface-3)',
+          color: (loading || !savedPageId) ? '#9ca3af' : 'var(--text-1)',
+          fontWeight: 700, fontSize: 13, cursor: (loading || !savedPageId) ? 'not-allowed' : 'pointer',
+          display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+        }}
+      >
+        {loading ? <Loader2 size={15} className="animate-spin" /> : <><RefreshCw size={14} /> פרסם משימות שפוספסו</>}
       </button>
 
       {!savedPageId && (

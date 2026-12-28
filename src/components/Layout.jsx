@@ -66,7 +66,7 @@ import { useTaskSheet } from '@/lib/TaskSheetContext';
 import useRealtimeSync from '@/hooks/useRealtimeSync';
 import PreLaunchWaitingPage from '@/pages/PreLaunchWaitingPage';
 import AppLoading from '@/components/AppLoading';
-import { hasSeenFirstRun, getOnboardingTrack, destinationForTrack, setOnboardingTrack, campaignTrackFromUrl, TRACKS } from '@/lib/onboardingTrack';
+import { hasSeenFirstRun, getOnboardingTrack, setOnboardingTrack, campaignTrackFromUrl, TRACKS } from '@/lib/onboardingTrack';
 import { resolveUserAccess } from '@/lib/userAccess';
 import { bootMark } from '@/lib/bootTrace';
 

@@ -138,7 +138,26 @@ export default async function(req: Request): Promise<Response> {
 
       // Get page access token (fresh each time — user tokens expire)
       const pageToken = await getPageAccessToken(accessToken, settings.facebook_page_id);
-      if (!pageToken) return Response.json({ error: 'Selected page no longer accessible — reconnect Facebook' }, { status: 400 });
+      if (!pageToken) {
+        // ── A DEAD GRANT IS RECORDED, NOT JUST RETURNED ────────────────────
+        // The run's error lived only in the workflow log, so the post table
+        // stayed empty and the admin screen had nothing to show: the Page simply
+        // stopped receiving posts with no trace of why. The reason is written
+        // against the task now, which is what the admin screen reads.
+        await base44.asServiceRole.entities.FacebookPostLog
+          .create({
+            task_id: task.id,
+            page_id: settings.facebook_page_id,
+            task_title: task.title,
+            status: 'failed',
+            error: 'page_token_unavailable: reconnect the Facebook Pages connector',
+          })
+          .catch(() => {});
+        return Response.json(
+          { error: 'Selected page no longer accessible — reconnect Facebook', reason: 'page_token_unavailable' },
+          { status: 400 },
+        );
+      }
 
       // ── ONE POST PER TASK — ONE ROW, CLAIMED, NEVER DELETED ───────────────
       // Two runs of this function for the same task (a re-delivered or retried
@@ -328,6 +347,68 @@ export default async function(req: Request): Promise<Response> {
         media_type: attachedMedia.length > 0 ? 'photos' : 'text',
       });
       return Response.json({ ok: true, post_id: postData.id, post_url: postUrl, media_count: attachedMedia.length });
+    }
+
+    // ── POST THE TASKS THAT WERE MISSED ──
+    // The auto-post runs on task CREATION only. While the connection was down
+    // (an expired or revoked grant), every task published in that window was
+    // skipped and nothing would ever try it again. This action finds the recent
+    // open tasks that have no 'posted' row and runs each one through the SAME
+    // 'post' path — the claim, the "already on the Page" check and the log all
+    // behave exactly as they do for a fresh task, so a retry can never double
+    // post.
+    if (action === 'retry') {
+      const settings = await getJobaSettings(base44);
+      if (!settings.facebook_page_id) return Response.json({ error: 'No Facebook page selected' }, { status: 400 });
+      if (!settings.facebook_auto_post_enabled) return Response.json({ error: 'Auto-post is disabled' }, { status: 400 });
+
+      // The last two weeks is the window a missed post is still worth publishing;
+      // older tasks would flood the Page with jobs that are long gone.
+      const since = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
+      const page = await base44.asServiceRole.entities.Task.filter(
+        { status: 'OPEN', created_date: { $gte: since } },
+        '-created_date',
+        50,
+      );
+      const candidates = (page?.items || (Array.isArray(page) ? page : []))
+        .filter((t: any) => !String(t.client_id || '').startsWith('demo_') && !String(t.title || '').includes('🧪'));
+
+      const postedTaskIds = new Set<string>();
+      const ids = candidates.map((t: any) => t.id);
+      if (ids.length) {
+        const logs = await base44.asServiceRole.entities.FacebookPostLog
+          .filter({ task_id: { $in: ids }, status: 'posted' });
+        for (const row of (logs?.items || (Array.isArray(logs) ? logs : []))) {
+          postedTaskIds.add(row.task_id);
+        }
+      }
+
+      const todo = candidates.filter((t: any) => !postedTaskIds.has(t.id)).slice(0, 10);
+      const results: any[] = [];
+      for (const t of todo) {
+        try {
+          const res = await base44.asServiceRole.functions
+            .invoke('facebookPagesManager', { action: 'post', task_id: t.id });
+          const data = res?.data || {};
+          results.push({
+            task_id: t.id,
+            title: t.title,
+            ok: !data.error,
+            detail: data.error || data.reason || 'posted',
+          });
+        } catch (e) {
+          results.push({ task_id: t.id, title: t.title, ok: false, detail: (e as Error).message });
+        }
+      }
+
+      return Response.json({
+        ok: true,
+        open_tasks: candidates.length,
+        already_posted: postedTaskIds.size,
+        attempted: todo.length,
+        posted: results.filter((r) => r.ok && r.detail === 'posted').length,
+        results,
+      });
     }
 
     // ── TEST POST ──
