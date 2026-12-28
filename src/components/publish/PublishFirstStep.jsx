@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { Check } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
 import { categoryIcon } from '@/components/empty/categoryIcons';
 import CategoryCarousel from '@/components/empty/CategoryCarousel';
 import { localizedCategoryLabel } from '@/lib/brand/categoryLabels';
@@ -68,12 +68,29 @@ export default function PublishFirstStep({
     || rootGroups.find((g) => g.key === activeRoot)
     || rootGroups[0]
     || null;
-  const services = selectedRoot?.services || [];
+  // ── THE TRADE IS NOT ONE OF ITS OWN SERVICES ──────────────────────────────
+  // The catalogue lists a root as well as its children, so "אינסטלציה" would
+  // otherwise sit in the chip row beside "נזילה" and "סתימה" — the category
+  // offered as if it were a job. It stays only where it is the sole entry,
+  // because then it IS the job.
+  const groupServices = selectedRoot?.services || [];
+  const services = groupServices.length > 1
+    ? groupServices.filter((s) => s.value !== selectedRoot.key)
+    : groupServices;
   // A task can arrive with a category that is no longer offered (an edit of an
   // old task, a historical Brand service). The description still belongs on
   // screen for it — it is the words of the task — so the reveal is keyed on the
   // choice itself, not on it being found in the catalogue.
   const hasService = !!category;
+  // ── ONCE THE JOB IS NAMED, THE RAIL GETS OUT OF THE WAY ───────────────────
+  // After a service is chosen the categories have done their work, and a full
+  // rail of nine trades sitting above the answer pulled the eye back to a
+  // question that was already answered. Only the chosen category stays on
+  // screen, as one quiet line that can be opened again — so the screen reads
+  // "you are in אינסטלציה, now which job?" instead of "choose a category".
+  const [railOpen, setRailOpen] = useState(false);
+  const railCollapsed = hasService && !railOpen;
+  const RootIcon = categoryIcon(selectedRoot?.key, globalMap);
 
   // ── SCROLL ONLY WHEN THE PUBLISHER CHOSE ──────────────────────────────────
   // A prefilled category opens the screen with its sections already there; that
@@ -122,12 +139,36 @@ export default function PublishFirstStep({
           the same deliberate peek of the next one, scrolling sideways. The open
           category is marked, and its services are already on screen underneath,
           so the publisher's first tap is the service itself. */}
-      <CategoryCarousel
-        items={railItems}
-        onSelect={(key) => onPickCategory?.(key)}
-        isRTL={isRTL}
-        selected={selectedRoot?.key || ''}
-      />
+      {railCollapsed ? (
+        <button
+          type="button"
+          onClick={() => setRailOpen(true)}
+          style={{
+            display: 'inline-flex', alignItems: 'center', gap: 8,
+            height: 40, padding: '0 12px 0 14px', borderRadius: 999,
+            background: 'var(--surface-2)', border: '1px solid var(--border-1)',
+            color: 'var(--text-1)', fontFamily: 'inherit',
+            fontSize: 14.5, fontWeight: 800, cursor: 'pointer',
+            WebkitTapHighlightColor: 'transparent',
+          }}
+        >
+          <span style={{ display: 'flex', color: 'var(--brand-primary)' }}>
+            <RootIcon size={17} strokeWidth={2.2} />
+          </span>
+          {labelOf(selectedRoot?.key, globalMap?.[selectedRoot?.key], selectedRoot?.label)}
+          <span style={{ display: 'flex', alignItems: 'center', gap: 2, fontSize: 12.5, fontWeight: 700, color: 'var(--text-3)' }}>
+            שנה
+            <ChevronDown size={14} strokeWidth={2.4} />
+          </span>
+        </button>
+      ) : (
+        <CategoryCarousel
+          items={railItems}
+          onSelect={(key) => onPickCategory?.(key)}
+          isRTL={isRTL}
+          selected={selectedRoot?.key || ''}
+        />
+      )}
 
       {/* ── 2. THE SERVICES OF THE CHOSEN CATEGORY ──────────────────────────
           Only what the category actually offers, as chips that take exactly the
@@ -150,7 +191,7 @@ export default function PublishFirstStep({
                     <motion.button
                       key={service.value}
                       type="button"
-                      onClick={() => onPickService?.(service.value)}
+                      onClick={() => { setRailOpen(false); onPickService?.(service.value); }}
                       aria-pressed={active}
                       initial={reduce ? false : { opacity: 0, y: 5 }}
                       animate={{ opacity: 1, y: 0 }}
@@ -190,37 +231,26 @@ export default function PublishFirstStep({
 
           It carries its own heading, because the screen no longer says the
           words are optional anywhere else: without one, an empty box under the
-          chips read as a required step the publisher could not skip. The pill
-          says which of the two it is, in one word. */}
+          chips read as a required step the publisher could not skip. The line
+          under it explains what the words are FOR — the same plain sentence the
+          rest of the app uses — instead of a badge that only said "optional". */}
       <AnimatePresence initial={false}>
         {hasService && (
           <motion.div key="description" ref={descRef} {...openSection}>
             <div style={{ paddingTop: 22 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <h3 style={{
-                  margin: 0, fontSize: 17, fontWeight: 800,
-                  letterSpacing: -0.3, color: 'var(--text-1)',
-                }}>
-                  תיאור המשימה
-                </h3>
-                <span style={{
-                  display: 'inline-flex', alignItems: 'center',
-                  height: 21, padding: '0 9px', borderRadius: 999,
-                  fontSize: 11.5, fontWeight: 800,
-                  background: descriptionRequired ? 'var(--color-warning-bg)' : 'var(--surface-3)',
-                  color: descriptionRequired ? 'var(--color-warning)' : 'var(--text-2)',
-                  border: `1px solid ${descriptionRequired ? 'var(--color-warning-border)' : 'var(--border-1)'}`,
-                }}>
-                  {descriptionRequired ? 'חובה' : 'לא חובה'}
-                </span>
-              </div>
+              <h3 style={{
+                margin: 0, fontSize: 17, fontWeight: 800,
+                letterSpacing: -0.3, color: 'var(--text-1)',
+              }}>
+                תיאור המשימה
+              </h3>
               <p style={{
                 margin: '7px 0 11px', fontSize: 13.5, lineHeight: 1.5,
                 color: 'var(--text-2)',
               }}>
                 {descriptionRequired
                   ? 'בבחירת ״אחר׳ ספרו בקצרה מה צריך — בכתב או בהקלטה.'
-                  : 'אפשר לכתוב, להקליט או להוסיף תמונה. אפשר גם לדלג ולעבור הלאה.'}
+                  : 'תיאור קצר של העבודה עוזר לבעלי מקצוע מתאימים להבין את הצורך ולהגיש בקשה. אפשר גם להוסיף תמונה או הקלטה.'}
               </p>
               {children}
             </div>

@@ -61,6 +61,7 @@ import WorkerAvailabilityIndicator from '@/components/WorkerAvailabilityIndicato
 import { checkGibberish } from '@/lib/taskTextChecks';
 import useServiceSync from '@/hooks/useServiceSync';
 import { bestServiceForText } from '@/lib/descriptionCategoryMatch';
+import { DEFAULT_FORM, PAYMENT_METHODS, TIME_OPTIONS } from '@/lib/taskFormDefaults';
 import PublishIssueBanner from '@/components/publish/PublishIssueBanner';
 import PublishPreviewSheet from '@/components/publish/PublishPreviewSheet';
 
@@ -86,61 +87,6 @@ function MediaUploader(props) {
   return <PublishMediaUploader {...props} />;
 }
 
-
-const DEFAULT_FORM = {
-  title: '',
-  description: '',
-  price: '',
-  max_price: '',
-  auto_bump_enabled: false,
-  requires_invoice: false,
-  contactPhone: '',
-  location_name: '',
-  city: '',
-  lat: null,
-  lng: null,
-  address_building: '',
-  address_floor: '',
-  address_apartment: '',
-  address_notes: '',
-  estimated_time: '1h',
-  category: '',
-  approval_mode: 'manual',
-  expiry_hours: null,
-  custom_time: '',
-  is_story: false,
-  images: [],
-  video_url: '',
-  requirements: { vehicle: false, two_people: false, experience: false },
-  verification_required: false,
-  payment_method: '',
-  urgency_tag: '',
-  scheduled_time: '',
-  custom_expiry_hours: '',
-  category_details: {},
-  hourly_rate: '',
-  hours: '',
-};
-
-const PAYMENT_METHODS = [
-   { value: 'Cash', label: 'מזומן', i18n_key: 'cash' },
-   { value: 'Bit', label: 'Bit', i18n_key: 'bit' },
-   { value: 'PayBox', label: 'PayBox', i18n_key: 'paybox' },
-   { value: 'Other', label: 'אחר', i18n_key: 'payment_other' },
-];
-
-const TIME_OPTIONS = [
-   { value: '15m', label: '15 דקות', i18n_key: 'time_15m' },
-   { value: '30m', label: '30 דקות', i18n_key: 'time_30m' },
-   { value: '1h', label: 'שעה', i18n_key: 'time_1h' },
-   { value: '2h', label: 'שעתיים', i18n_key: 'time_2h' },
-   { value: '3h', label: '3 שעות', i18n_key: 'time_3h' },
-   { value: '4h', label: '4 שעות', i18n_key: 'time_4h' },
-   { value: '6h', label: '6 שעות', i18n_key: 'time_6h' },
-   { value: 'day', label: 'יום שלם', i18n_key: 'time_day' },
-   { value: 'week', label: 'שבוע', i18n_key: 'time_week' },
-   { value: 'custom', label: 'מותאם אישית', i18n_key: 'time_custom' },
-];
 
 export default function CreateTask() {
   const navigate = useNavigate();
@@ -648,7 +594,7 @@ export default function CreateTask() {
   // The dashboard can switch any field off. A switched-off field must be both
   // invisible AND not required — otherwise the admin removes a question and the
   // publish button still refuses, with nothing left on screen to fill in.
-  const { settings: jobaSettings } = useJobaSettings();
+  const { settings: jobaSettings, isLoading: settingsLoading } = useJobaSettings();
   const fieldOn = (key) => isTaskFormFieldOn(jobaSettings, key);
 
   // ── The order the admin set for the form's sections ──────────────────────
@@ -670,6 +616,12 @@ export default function CreateTask() {
   // grows. 'slider' keeps the plain step-by-step form exactly as it was.
   const isTilesForm = formStyle === 'tiles';
   const isSliderForm = formStyle === 'slider' || isTilesForm;
+  // ── THE WORDS ARE THE SMALLEST BOX IN THE QUICK-PICK FORM ────────────────
+  // There the job is already named by the service, so the description is a
+  // helpful extra rather than the main event: a box the height of an answer,
+  // not of a required field. It still grows with the text, so a publisher who
+  // wants to write a lot is never held back.
+  const descMinHeight = isTilesForm ? 88 : (isSliderForm ? 168 : 104);
   // Picked up from the last session so a sign-in (or any reload) puts the
   // publisher back on the step they were on, not at the beginning. Only when
   // there is still work saved — a leftover step with no task behind it would
@@ -970,7 +922,13 @@ export default function CreateTask() {
   const requiredValues = () => ({
     description: !!form.description,
     location_name: !!(form.location_name && addressConfirmed),
-    price: !!form.price,
+    // ── AN HOURLY JOB HAS NO PRICE UNTIL IT HAS HOURS ──────────────────────
+    // The total is worked out as rate × hours, and with the hours left empty
+    // that total is "0" — a non-empty string, so `!!form.price` said "done" and
+    // the task could be published for nothing. A rate on its own is half an
+    // answer: both numbers are required, exactly as the price is for a fixed
+    // budget.
+    price: isHourly ? !!(form.hourly_rate && form.hours) : !!form.price,
     payment_method: !!form.payment_method,
     contactPhone: (form.contactPhone || '').replace(/\D/g, '').length >= 9,
   });
@@ -1002,6 +960,9 @@ export default function CreateTask() {
     }
     if (!requiredFieldOrder().includes(wizardKey)) return '';
     if (requiredValues()[wizardKey]) return '';
+    // An hourly budget is two answers, so the bar names the half that is
+    // missing — "מספר שעות" — instead of asking for the whole step again.
+    if (wizardKey === 'price' && isHourly) return form.hourly_rate ? 'מספר שעות' : 'מחיר לשעה';
     return TASK_FORM_SECTIONS.find(s => s.key === wizardKey)?.label || 'מילוי השדה';
   })();
   const wizardCanAdvance = !wizardMissing;
@@ -1693,6 +1654,20 @@ export default function CreateTask() {
     );
   }
 
+  // ── THE FORM IS NOT DRAWN UNTIL ITS STYLE AND CATALOGUE ARE KNOWN ────────
+  // The form style the admin chose and the category catalogue both arrive from
+  // the server, and while they were loading this page drew the LONG form — so a
+  // campaign link to a specific category flashed that form and then swapped to
+  // the one the dashboard actually selected. Nothing is drawn until the answer
+  // is in hand, so the form appears once, already the right one.
+  if (settingsLoading || categoriesLoading) {
+    return (
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1, height: '100%', minHeight: '40vh', background: 'var(--pub-bg)' }}>
+        <Loader2 size={22} className="animate-spin" color="var(--text-3)" />
+      </div>
+    );
+  }
+
   // ── THE FORM OWNS ITS OWN HEIGHT, WHATEVER CONTAINER IT LANDS IN ──────────
   // The body below is the form's scroller (flex: 1, minHeight: 0, overflowY:
   // auto); it can only scroll when THIS element has a definite height. `flex: 1`
@@ -2029,8 +2004,8 @@ export default function CreateTask() {
             // The field starts at a comfortable writing height and grows with the
             // text, so a detailed description is never typed inside a small box —
             // and an empty one does not take a third of the screen.
-            onInput={e => { const el = e.currentTarget; el.style.height = 'auto'; el.style.height = `${Math.min(Math.max(el.scrollHeight, 104), 360)}px`; }}
-            style={{ display: 'block', width: '100%', background: 'transparent', border: 'none', borderRadius: 0, boxShadow: 'none', padding: 0, resize: 'none', minHeight: isSliderForm ? 168 : 104, lineHeight: 1.6, fontSize: 16, fontWeight: 400 }} rows={4}
+            onInput={e => { const el = e.currentTarget; el.style.height = 'auto'; el.style.height = `${Math.min(Math.max(el.scrollHeight, descMinHeight), isTilesForm ? 240 : 360)}px`; }}
+            style={{ display: 'block', width: '100%', background: 'transparent', border: 'none', borderRadius: 0, boxShadow: 'none', padding: 0, resize: 'none', minHeight: descMinHeight, lineHeight: 1.6, fontSize: 16, fontWeight: 400 }} rows={isTilesForm ? 3 : 4}
           />
           {/* Attach, dictate and categorise — one line under the text. */}
           <MediaUploader

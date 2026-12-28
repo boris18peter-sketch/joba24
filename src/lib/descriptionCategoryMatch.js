@@ -19,7 +19,26 @@
  * the text says "מטפטף" — the exact job can stay the publisher's to refine.
  */
 import { ancestorsOf } from '@/lib/brand/categoryTree';
-import { countKeywordHits, textMentions } from '@/lib/keywordMatch';
+import { countKeywordHits, textMentions, tokensOf } from '@/lib/keywordMatch';
+
+/**
+ * ── A SERVICE'S OWN NAME IS ALSO A WORD IT ANSWERS TO ──────────────────────
+ * A trade owns a keyword list, but the SERVICES under it mostly own none — so
+ * "יש נזילה במטבח" could only ever name the trade (אינסטלציה), never the job
+ * (נזילה), and the category sat on the broad root however precisely the
+ * publisher described the work.
+ *
+ * The catalogue's own label for the service is the missing vocabulary: it is
+ * written in the publisher's language, maintained by whoever adds the service,
+ * and needs no second list to keep in step. These are the label's words, minus
+ * the ones that name no job at all.
+ */
+const LABEL_STOP = new Set(['אחר', 'אחרת', 'שירותי', 'שירות', 'כללי', 'כללית', 'בעיית', 'מגוון']);
+
+function labelWords(row) {
+  return tokensOf(row?.label || '')
+    .filter((word) => word.length >= 3 && !LABEL_STOP.has(word));
+}
 
 /**
  * How many of a service's own keywords the text contains — as WORDS.
@@ -87,11 +106,42 @@ export function bestServiceForText({ text, services, keywordsFor, map, currentKe
   const combined = withVerbForms(String(text || ''));
   if (combined.trim().length < 12) return null;
 
+  const rows = map || {};
+  // The words a service answers to: its own keyword list, plus the words of its
+  // catalogue label (see LABEL_STOP above).
+  const wordsFor = (key) => [...(keywordsFor(key) || []), ...labelWords(rows[key])];
+
   const scores = (services || []).map((key) => ({
     key,
-    score: keywordScore(combined, keywordsFor(key)),
-    depth: ancestorsOf(map?.[key], map || {}).length,
+    score: keywordScore(combined, wordsFor(key)),
+    depth: ancestorsOf(rows[key], rows).length,
   }));
+
+  // ── A TRADE IS REFINED BY THE JOB THE TEXT NAMES ─────────────────────────
+  // The chosen category can be the broad ROOT ("אינסטלציה"), and a root owns
+  // every keyword its children do — so it always out-scored them and the choice
+  // never became the actual job, however precisely the publisher wrote it.
+  //
+  // Here the text is given its say: when the root's own children are on offer
+  // and one of them is named by a word that belongs to it ALONE (a sibling's
+  // label does not use it), the choice moves to that service. A word several
+  // children share — "חשמל" across half the electrical services — names no
+  // single job, so it leaves the publisher on the trade rather than guessing.
+  const children = (services || []).filter((key) => rows[key]?.parent_key === currentKey);
+  if (children.length) {
+    const labelCount = new Map();
+    for (const key of children) {
+      for (const word of new Set(labelWords(rows[key]))) {
+        labelCount.set(word, (labelCount.get(word) || 0) + 1);
+      }
+    }
+    const named = scores
+      .filter((entry) => children.includes(entry.key)
+        && labelWords(rows[entry.key]).some((word) => labelCount.get(word) === 1
+          && textMentions(combined, [word], { fuzzy: true })))
+      .sort((a, b) => b.score - a.score)[0];
+    if (named) return named.key;
+  }
 
   // ── A SERVICE WITH NO KEYWORDS OF ITS OWN CANNOT BE JUDGED ───────────────
   // The global catalogue's services ("הרכבת רהיטים", "תליית טלוויזיות", …) own
@@ -102,7 +152,7 @@ export function bestServiceForText({ text, services, keywordsFor, map, currentKe
   // re-ran the same comparison, switched the service again and returned, so the
   // button never published anything. When there is nothing to compare, the
   // publisher's own choice is the answer.
-  const currentKeywords = keywordsFor(currentKey) || [];
+  const currentKeywords = wordsFor(currentKey);
   const current = scores.find((entry) => entry.key === currentKey);
 
   const best = scores
