@@ -89,7 +89,10 @@ export default function PublishFirstStep({
   // screen, as one quiet line that can be opened again — so the screen reads
   // "you are in אינסטלציה, now which job?" instead of "choose a category".
   const [railOpen, setRailOpen] = useState(false);
-  const railCollapsed = hasService && !railOpen;
+  // Collapsed as soon as the publisher has actually CHOSEN a category (a tile
+  // tap, or a service under it) — the default first category is a starting
+  // point, not a choice, so the rail is still shown on the untouched screen.
+  const railCollapsed = !railOpen && (!!activeRoot || hasService);
   const RootIcon = categoryIcon(selectedRoot?.key, globalMap);
 
   // ── SCROLL ONLY WHEN THE PUBLISHER CHOSE ──────────────────────────────────
@@ -164,7 +167,7 @@ export default function PublishFirstStep({
       ) : (
         <CategoryCarousel
           items={railItems}
-          onSelect={(key) => onPickCategory?.(key)}
+          onSelect={(key) => { setRailOpen(false); onPickCategory?.(key); }}
           isRTL={isRTL}
           selected={selectedRoot?.key || ''}
         />

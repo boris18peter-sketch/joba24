@@ -33,7 +33,10 @@ import { countKeywordHits, textMentions, tokensOf } from '@/lib/keywordMatch';
  * and needs no second list to keep in step. These are the label's words, minus
  * the ones that name no job at all.
  */
-const LABEL_STOP = new Set(['אחר', 'אחרת', 'שירותי', 'שירות', 'כללי', 'כללית', 'בעיית', 'מגוון']);
+const LABEL_STOP = new Set([
+  'אחר', 'אחרת', 'שירותי', 'שירות', 'כללי', 'כללית', 'בעיית', 'מגוון',
+  'בית', 'עבודה', 'עבודות', 'יומי', 'יומית', 'אישי', 'אישית', 'שונות', 'שונים',
+]);
 
 function labelWords(row) {
   return tokensOf(row?.label || '')
