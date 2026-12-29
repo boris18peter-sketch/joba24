@@ -1095,6 +1095,7 @@ export const en = {
     tdr_validity: 'Task validity',
     tdr_expired: 'Expired',
     tdr_category: 'Category',
+    tdr_service_type: 'Service type',
     tdr_service_duration: 'Service duration',
     tdr_hourly_rate: 'Hourly rate',
     tdr_payment_method: 'Payment method',

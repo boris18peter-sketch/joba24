@@ -1153,6 +1153,7 @@ export const he = {
     tdr_validity: 'תוקף המשימה',
     tdr_expired: 'פג תוקף',
     tdr_category: 'קטגוריה',
+    tdr_service_type: 'סוג שירות',
     tdr_service_duration: 'משך השירות',
     tdr_hourly_rate: 'מחיר לשעה',
     tdr_payment_method: 'אמצעי תשלום',

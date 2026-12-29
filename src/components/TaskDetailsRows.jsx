@@ -14,6 +14,7 @@
  */
 import { localizedCategoryLabel } from '@/lib/brand/categoryLabels';
 import { actionableCategoryKey } from '@/lib/brand/categoryRegistry';
+import { rootOf } from '@/lib/brand/categoryTree';
 import { useGlobalCategories } from '@/lib/brand/globalCategories';
 import { parseDescription } from '@/lib/descriptionParser';
 import { formatHoursLabel, formatScheduleSlots } from '@/lib/priceCalculator';
@@ -58,9 +59,28 @@ export default function TaskDetailsRows({ task, compact = false, showTaskDetails
     });
   }
 
+  // ── THE CATEGORY IS THE CATEGORY, THE SERVICE IS THE SERVICE ──────────────
+  // A task is filed under an actionable SERVICE ("החלפת זכוכית במרפסת"), which
+  // is not its CATEGORY ("תיקונים בבית"). Printing the service under the label
+  // "קטגוריה" named the wrong thing at the wrong level — the card claimed a
+  // category where it was showing a job. Where the two really differ, both are
+  // printed: the category first, the service type directly under it.
   if (task.category) {
     const serviceKey = actionableCategoryKey(task);
-    detailRows.push({ label: t('tdr_category'), value: localizedCategoryLabel(serviceKey, categoryMap[serviceKey], lang, t) });
+    const serviceRow = categoryMap[serviceKey];
+    const categoryKey = task.parent_category_key || rootOf(serviceRow, categoryMap)?.category_key || '';
+    if (categoryKey && categoryKey !== serviceKey) {
+      detailRows.push({
+        label: t('tdr_category'),
+        value: localizedCategoryLabel(categoryKey, categoryMap[categoryKey], lang, t),
+      });
+      detailRows.push({
+        label: t('tdr_service_type'),
+        value: localizedCategoryLabel(serviceKey, serviceRow, lang, t),
+      });
+    } else {
+      detailRows.push({ label: t('tdr_category'), value: localizedCategoryLabel(serviceKey, serviceRow, lang, t) });
+    }
   }
 
   if (task.category_details?.pricing_type === 'hourly' && task.category_details?.hourly_rate && task.category_details?.hours) {
