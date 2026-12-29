@@ -269,7 +269,11 @@ export default function PublishFirstStep({
                 margin: 0, fontSize: 17, fontWeight: 800,
                 letterSpacing: -0.3, color: 'var(--text-1)',
               }}>
-                תיאור המשימה
+                {/* "לא חובה" is said only where it is true: a defined service
+                    already describes the job, so the box is an offer. Choosing
+                    "אחר" is the one case that makes it a requirement, and then
+                    the label must not promise otherwise. */}
+                {descriptionRequired ? 'תיאור המשימה' : 'תיאור המשימה (לא חובה)'}
               </h3>
               <p style={{
                 margin: '7px 0 11px', fontSize: 13.5, lineHeight: 1.5,
@@ -277,7 +281,7 @@ export default function PublishFirstStep({
               }}>
                 {descriptionRequired
                   ? 'בבחירת ״אחר׳ ספרו בקצרה מה צריך — בכתב או בהקלטה.'
-                  : 'תיאור עוזר למצוא בעל מקצוע מתאים'}
+                  : 'אפשר להוסיף פרטים, תמונה או הקלטה.'}
               </p>
               {children}
             </div>

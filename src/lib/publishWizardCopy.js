@@ -41,9 +41,11 @@ const COPY = {
   },
   description: {
     title: 'במה צריך עזרה?',
-    // The one screen where the publisher faces an empty box: a sentence saying
-    // that detail pays off is worth more here than anywhere else in the flow.
-    hint: 'ככל שתפרטו יותר, כך יגיעו אליכם פניות מדויקות יותר.',
+    // The first screen, and the one a visitor arriving from a campaign has never
+    // seen before: one quiet line saying what happens after they publish. It is
+    // the model in a sentence — post a task, get candidates — not a pitch, and
+    // it sits under the question as secondary text with no frame of its own.
+    hint: 'פרסמו משימה וקבלו מועמדויות מבעלי מקצוע באזורכם.',
   },
   story: {
     title: 'רוצים עוד חשיפה?',
@@ -60,18 +62,20 @@ const COPY = {
   price: {
     title: 'כמה תרצה לשלם?',
     // The one line this screen cannot do without: the number is the publisher's
-    // to set, not the app's.
-    hint: 'ב-Joba24 אתה קובע את המחיר!',
+    // to set, not the app's — and the second half says what happens to it, so
+    // the screen explains the model rather than just the field.
+    hint: 'אתה קובע את המחיר, בעלי מקצוע שמעוניינים מגישים מועמדות.',
   },
   payment_method: {
     title: 'איך תשלמו?',
     hint: '',
   },
   contactPhone: {
-    title: 'איך ניצור קשר?',
+    title: 'רגע לפני שמפרסמים!',
     // The one screen where the publisher may hesitate: why does the app want a
-    // number? Said plainly, and said truthfully — the number is never public.
-    hint: 'נדרש כדי שנוכל ליצור קשר בנוגע למשימה. המספר מוצג רק לעובד שאושר.',
+    // number? Said plainly, and said truthfully — the number is for reaching the
+    // professional they approve, and it is never public. Not a sales call.
+    hint: 'מספר הטלפון ישמש ליצירת קשר עם בעל המקצוע שתבחר לאשר.',
   },
 };
 

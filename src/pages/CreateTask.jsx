@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label';
 import { MapPin, Zap, CheckSquare, Loader2, Sparkles, Info, AlertTriangle, Save, HelpCircle, ChevronDown, ChevronUp, ChevronRight, X, CreditCard, FileText, Phone, ShieldCheck, Eye } from 'lucide-react';
 import SelectionSheet from '@/components/SelectionSheet';
 import PublishScheduleCard from '@/components/publish/PublishScheduleCard';
+import PublishAfterPostList from '@/components/publish/PublishAfterPostList';
 import { clearTaskDraft } from '@/lib/taskDraft';
 import { markTaskPublished } from '@/lib/firstTaskFlow';
 import { getRequirementCategories, getActiveRequirements } from '@/lib/requirements';
@@ -2310,6 +2311,10 @@ export default function CreateTask() {
             style={{ background: 'var(--input-bg)', border: `1.5px solid ${errors.contactPhone ? '#ef4444' : 'var(--border-1)'}`, borderRadius: isSliderForm ? 14 : 12, height: isSliderForm ? 64 : 48, fontSize: isSliderForm ? 17 : 16 }}
           />
           {errors.contactPhone && <p style={{ fontSize: 11, color: '#ef4444', marginTop: 6, fontWeight: 700 }}>{t('ct_phone_err')}</p>}
+          {/* The step-by-step flow says what happens after publishing — once,
+              under the field, in the space that was already empty. The long form
+              keeps its own layout untouched. */}
+          {isSliderForm && <PublishAfterPostList />}
         </SectionCard>
         </div>
         )}
@@ -2327,7 +2332,6 @@ export default function CreateTask() {
               stepKey={wizardKey}
               fieldOn={fieldOn}
               hasCategory={!!form.category}
-              hideHint={isTilesForm && wizardKey === 'description'}
             >
               {wizardKey === 'description' && isTilesForm ? (
                 // The opening screen: category rail, then that category's

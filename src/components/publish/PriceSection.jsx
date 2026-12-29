@@ -193,7 +193,7 @@ export default function PriceSection({
           <div style={{ marginTop: 16 }}>
             <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-2)', marginBottom: 8 }}>
               {suggestion
-                ? t('ps_or_your_price', 'או קבעו מחיר משלכם')
+                ? t('ps_or_your_price', 'או קבע מחיר משלך')
                 : t('ps_your_price', 'המחיר שלך')}
             </div>
             {sliderBudgetField}

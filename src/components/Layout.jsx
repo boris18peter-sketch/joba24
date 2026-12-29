@@ -218,6 +218,25 @@ export default function Layout() {
     retry: 2,
   });
 
+  // ── THE VERDICT MAY NOT HOLD THE APP SHUT ────────────────────────────────
+  // The gate further down waits for this verdict so an approved account never
+  // flashes the waiting screen. That wait had NO bound: a function that was slow
+  // or stalled left the app on the loading screen for good — the spinner, and
+  // then "ההפעלה מתארכת יותר מהרגיל", with no way in. Access is now decided from
+  // the session's own record once this short window passes, and the fresh
+  // verdict still arrives to refine it a moment later.
+  //
+  // 2.5s is generous for a verdict that normally lands in ~300ms, and short
+  // enough that nobody waits on it: an approved user's own record already says
+  // so, and an unapproved one belongs on the waiting page anyway.
+  const [verdictTimedOut, setVerdictTimedOut] = useState(false);
+  useEffect(() => {
+    if (verdictTimedOut) return undefined;
+    if (!me?.id || approvalStatus !== undefined || approvalFailed) return undefined;
+    const timer = setTimeout(() => setVerdictTimedOut(true), 2500);
+    return () => clearTimeout(timer);
+  }, [me?.id, approvalStatus, approvalFailed, verdictTimedOut]);
+
   // Send welcome email for brand-new users (covers all registration methods)
   useEffect(() => {
     if (!me?.id || !isAuthenticated) return;
@@ -958,7 +977,10 @@ export default function Layout() {
   const isApprovedUser = access.hasAccess;
   // No loading-window gap and no waiting-page flash: while the verdict is still
   // unknown the user stays on the splash, never on the app.
-  const approvalLoading = isAuthenticated && !!me && !isAdmin && !approvalFailed && approvalStatus === undefined;
+  // Bounded on purpose — see the verdict timer above. A pending verdict may
+  // refine access, never block the app.
+  const approvalLoading = isAuthenticated && !!me && !isAdmin && !approvalFailed
+    && !verdictTimedOut && approvalStatus === undefined;
   if (approvalLoading) {
     return <AppLoading />;
   }
