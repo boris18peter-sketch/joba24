@@ -36,6 +36,15 @@ const STEPS = [
 
 const STEP_LABEL = Object.fromEntries(STEPS.map(s => [s.key, s.label]));
 
+// The three presentations the admin can switch between in the dashboard. Stored
+// on every attempt, so the panel can prove the tracking works in each one and
+// show where each style leaks — instead of one blended number.
+const FORM_STYLE_LABEL = {
+  classic: 'טופס ארוך',
+  slider: 'שלב אחר שלב',
+  tiles: 'אריחים',
+};
+
 function StatCard({ icon, value, label, tone }) {
   return (
     <div style={{
@@ -312,6 +321,22 @@ export default function AdminPublishFunnelTab() {
 
           {/* Which traffic does the drop-off belong to? */}
           <FunnelSegmentTable
+            title="לפי סוג משתמש"
+            subtitle="אורחים מול מי שכבר מחובר. אורח שנשר כאן לא ויתר על הפרסום — הוא נתקע לפני ההתחברות, וזה מה שכדאי לפתור קודם."
+            rows={filtered}
+            labelOf={(e) => (e.user_id || e.has_account ? 'רשום / מחובר' : 'אורח (לא התחבר)')}
+            emptyLabel="לא ידוע"
+          />
+
+          <FunnelSegmentTable
+            title="לפי סוג טופס"
+            subtitle="אותו פאנל בכל אחת מתצוגות הטופס (ארוך / שלב אחר שלב / אריחים). שורה ריקה או חסרה כאן = סוג טופס שהמעקב לא רשם עבורו ניסיונות."
+            rows={filtered}
+            labelOf={(e) => FORM_STYLE_LABEL[e.form_style] || ''}
+            emptyLabel="לא נרשם (לפני ההוספה)"
+          />
+
+          <FunnelSegmentTable
             title="לפי מקור תנועה"
             subtitle="אותו פאנל, מפוצל לפי הקמפיין שהביא את המבקר. כך רואים איזה קישור מחזיר אנשים שמתחילים לכתוב — ואיזה מחזיר קליקים בלבד."
             rows={filtered}
@@ -348,7 +373,7 @@ export default function AdminPublishFunnelTab() {
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                 <thead>
                   <tr style={{ background: 'var(--surface-3)' }}>
-                    {['מתי', 'שם', 'עצר בשלב', 'קטגוריה', 'עיר', 'חשבון', 'מקור'].map(h => (
+                    {['מתי', 'שם', 'עצר בשלב', 'טופס', 'קטגוריה', 'עיר', 'חשבון', 'מקור'].map(h => (
                       <th key={h} style={{ textAlign: 'right', padding: '8px 12px', fontWeight: 800, color: 'var(--text-2)', whiteSpace: 'nowrap' }}>{h}</th>
                     ))}
                   </tr>
@@ -364,6 +389,9 @@ export default function AdminPublishFunnelTab() {
                       </td>
                       <td style={{ padding: '8px 12px', fontWeight: 700, color: e.furthest_step === 'published' ? 'var(--color-success)' : 'var(--text-1)' }}>
                         {STEP_LABEL[e.furthest_step] || e.furthest_step}
+                      </td>
+                      <td style={{ padding: '8px 12px', color: 'var(--text-2)', whiteSpace: 'nowrap' }}>
+                        {FORM_STYLE_LABEL[e.form_style] || '—'}
                       </td>
                       <td style={{ padding: '8px 12px', color: 'var(--text-2)' }}>{e.category || '—'}</td>
                       <td style={{ padding: '8px 12px', color: 'var(--text-2)' }}>{e.city || '—'}</td>
