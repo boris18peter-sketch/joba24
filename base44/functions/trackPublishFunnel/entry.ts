@@ -54,6 +54,13 @@ const CAMPAIGN_FIELDS: Array<[string, number]> = [
   ['fbclid', 200],
 ];
 
+// ── WHICH FORM THE ATTEMPT SAW ──────────────────────────────────────────────
+// The publish form has three presentations (classic / slider / tiles) and the
+// admin switches between them. Storing the one this visit used is what lets the
+// panel show that the tracking works in EVERY presentation, and where each one
+// leaks — instead of one blended number that hides a broken style.
+const FORM_STYLES = ['classic', 'slider', 'tiles'];
+
 function campaignPatch(body: Record<string, unknown>) {
   const patch: Record<string, unknown> = {};
   for (const [key, max] of CAMPAIGN_FIELDS) {
@@ -95,6 +102,8 @@ export default async function (req) {
       user = null;
     }
 
+    const formStyle = FORM_STYLES.includes(body.form_style as string) ? (body.form_style as string) : undefined;
+
     const now = new Date().toISOString();
     const existing = await base44.asServiceRole.entities.PublishFunnelEvent.filter({ session_id: sessionId });
     const record = existing[0];
@@ -113,6 +122,7 @@ export default async function (req) {
         city: trim(body.city, 80),
         has_account: body.has_account === true,
         published_task_id: trim(body.published_task_id, 64),
+        form_style: formStyle,
         tracking_version: TRACKING_VERSION,
         ...campaignPatch(body),
         first_seen_at: now,
@@ -146,6 +156,9 @@ export default async function (req) {
       patch.user_email = trim(user.email, 160);
     }
     if (body.has_account === true) patch.has_account = true;
+    // The style only fills a gap: an attempt that started before the admin
+    // switched the form keeps the style it actually saw.
+    if (formStyle && !record.form_style) patch.form_style = formStyle;
 
     const category = trim(body.category, 80);
     const city = trim(body.city, 80);

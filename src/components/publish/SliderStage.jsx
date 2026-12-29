@@ -46,6 +46,14 @@ export default function SliderStage({
       style={{
         display: 'flex',
         flexDirection: 'column',
+        // ── ONE READING COLUMN, WHATEVER THE SCREEN ─────────────────────────
+        // On a phone this is the whole width. On a computer the same column is
+        // centred and stops at a comfortable measure: a field, a chip row or a
+        // category rail stretched across a desktop window is what made the form
+        // read as small and far apart instead of as one screen.
+        width: '100%',
+        maxWidth: 720,
+        margin: '0 auto',
         paddingTop: 8,
         paddingBottom: 28,
       }}

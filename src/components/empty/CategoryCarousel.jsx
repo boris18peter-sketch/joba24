@@ -112,9 +112,8 @@ export default function CategoryCarousel({ items = [], onSelect, isRTL = true, s
               WebkitTapHighlightColor: 'transparent',
             }}
           >
-            <span style={{
+            <span className="j-cat-icon" style={{
               position: 'relative',
-              width: 46, height: 46, borderRadius: 15, flexShrink: 0,
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               background: active ? 'var(--brand-primary-light)' : 'var(--surface-2)',
               border: `1.5px solid ${active ? 'var(--brand-primary)' : 'var(--border-1)'}`,
@@ -152,14 +151,11 @@ export default function CategoryCarousel({ items = [], onSelect, isRTL = true, s
                 name can never make its tile taller than its neighbours, and the
                 whole rail stays on one rhythm. The full name stays available as
                 the button's title. */}
-            <span style={{
-              height: 32, width: '100%',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-            }}>
-              <span style={{
+            <span className="j-cat-labelbox">
+              <span className="j-cat-label" style={{
                 display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
                 overflow: 'hidden', wordBreak: 'break-word',
-                fontSize: 11.5, fontWeight: active ? 800 : 700, lineHeight: 1.28,
+                fontWeight: active ? 800 : 700, lineHeight: 1.28,
                 color: active ? 'var(--text-1)' : 'var(--text-2)', textAlign: 'center', maxWidth: '100%',
               }}>
                 {label}
@@ -180,6 +176,28 @@ export default function CategoryCarousel({ items = [], onSelect, isRTL = true, s
            every device, at every width, with the icon still half visible so it is
            obviously more of the same thing rather than a chopped element. */
         .j-cat-item { width: calc((100% - 66px) / 4); }
+        .j-cat-icon {
+          width: 46px; height: 46px; border-radius: 15px; flex-shrink: 0;
+        }
+        .j-cat-icon svg { width: 21px; height: 21px; }
+        .j-cat-labelbox {
+          height: 32px; width: 100%;
+          display: flex; align-items: center; justify-content: center;
+        }
+        .j-cat-label { font-size: 11.5px; }
+
+        /* ── ON A COMPUTER THE TILE IS THE SAME SIZE, THE ROOM AROUND IT IS NOT ──
+           Four tiles stretched across a wide screen put a 46px icon in the middle
+           of a 190px column: the categories read as small and far apart instead
+           of as one rail. The tile now keeps a size a thumb and an eye agree on,
+           and the row simply ends where it ends. */
+        @media (min-width: 700px) {
+          .j-cat-item { width: 108px; }
+          .j-cat-icon { width: 60px; height: 60px; border-radius: 19px; }
+          .j-cat-icon svg { width: 28px; height: 28px; }
+          .j-cat-labelbox { height: 38px; }
+          .j-cat-label { font-size: 13px; }
+        }
       `}</style>
     </>
   );

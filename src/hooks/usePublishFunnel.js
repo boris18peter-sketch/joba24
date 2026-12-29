@@ -61,6 +61,29 @@ function getSessionId() {
   }
 }
 
+/**
+ * ── ONE ATTEMPT'S CALLS GO OUT ONE AFTER ANOTHER ────────────────────────────
+ * The form reports every step that is true at once — four of them on the first
+ * pass. Fired in parallel, all four reached the server before any of them had
+ * created the row: each looked, found nothing, and created its own, so ONE
+ * visit became four rows that each stopped at a different step. The funnel then
+ * read as four visitors who all gave up, which is exactly the opposite of what
+ * it measures.
+ *
+ * Sent in sequence, the first call creates the row and the rest advance it, so a
+ * visit is one row from 'opened' to 'published' whatever the form looked like.
+ * A failed call is dropped and the queue carries on: capture must never be able
+ * to stall publishing.
+ */
+let queue = Promise.resolve();
+
+function send(payload) {
+  queue = queue
+    .then(() => base44.functions.invoke('trackPublishFunnel', payload))
+    .catch(() => {});
+  return queue;
+}
+
 export function usePublishFunnel() {
   const sidRef = useRef(null);
   const stepRef = useRef(-1);
@@ -82,13 +105,11 @@ export function usePublishFunnel() {
     // which is exactly the population the campaign is paying for.
     const campaign = readCampaign() || {};
 
-    // Fire-and-forget. Funnel capture must never be able to block or break
-    // publishing, so a failed request is swallowed.
-    base44.functions.invoke('trackPublishFunnel', {
+    send({
       session_id: sidRef.current,
       step,
       ...campaign,
       ...extra,
-    }).catch(() => {});
+    });
   }, []);
 }

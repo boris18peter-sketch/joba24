@@ -60,6 +60,7 @@ import PublishMediaUploader from '@/components/publish/PublishMediaUploader';
 import WorkerAvailabilityIndicator from '@/components/WorkerAvailabilityIndicator';
 import { checkGibberish } from '@/lib/taskTextChecks';
 import useServiceSync from '@/hooks/useServiceSync';
+import useTaskServices from '@/hooks/useTaskServices';
 import { bestServiceForText } from '@/lib/descriptionCategoryMatch';
 import { DEFAULT_FORM, PAYMENT_METHODS, TIME_OPTIONS } from '@/lib/taskFormDefaults';
 import PublishIssueBanner from '@/components/publish/PublishIssueBanner';
@@ -457,6 +458,11 @@ export default function CreateTask() {
   const getFinalCategoryDetails = () => {
     const cd = { ...(Object.keys(categoryDetails).length > 0 ? categoryDetails : {}) };
     cd.brand_category_key = form.category;
+    // Every service ticked in the form, primary first. It travels inside the
+    // category answers — the object that already holds this task's category
+    // data — so a task can carry several services without a new database field
+    // and without changing anything that reads the primary category.
+    if (taskServices.all.length > 1) cd.services = taskServices.all;
     if (isHourly && form.hourly_rate && form.hours) {
       cd.hourly_rate = Number(form.hourly_rate);
       cd.hours = parseFloat(form.hours);
@@ -512,6 +518,10 @@ export default function CreateTask() {
     autoDescription.resetForCategory();
   };
 
+  // Every service this task is published with — the primary plus any the
+  // publisher added (see useTaskServices).
+  const taskServices = useTaskServices(form.category, handleCategoryPick);
+
   // A tile chooses the CATEGORY, a chip the SERVICE under it; a category that is
   // its only service is chosen in one tap.
   const pickCategoryTile = (key) => {
@@ -524,6 +534,7 @@ export default function CreateTask() {
     const services = group?.services || [];
     const direct = services.length === 1 && services[0].value === key;
     setRootKey(key);
+    taskServices.reset();
     handleCategoryPick(direct ? key : '');
   };
 
@@ -961,7 +972,7 @@ export default function CreateTask() {
       const servicePending = !!group && group.key === form.category && (group.services || []).length > 1;
       if (!form.category) return 'בחירת קטגוריה ושירות';
       if (servicePending) return 'בחירת שירות';
-      if (isOtherCategoryKey(form.category) && !String(form.description || '').trim()) return 'תיאור קצר';
+      if (taskServices.all.some(isOtherCategoryKey) && !String(form.description || '').trim()) return 'תיאור קצר';
       return '';
     }
     if (!requiredFieldOrder().includes(wizardKey)) return '';
@@ -1056,6 +1067,10 @@ export default function CreateTask() {
       category: form.category || undefined,
       city: form.city || undefined,
       has_account: isAuthenticated,
+      // The presentation this attempt is actually using, so the dashboard can
+      // show the funnel per form type — the admin changes it, and a style the
+      // tracking does not cover would read as a drop-off rather than a fault.
+      form_style: formStyle,
     }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [funnelKey]);
@@ -2334,10 +2349,11 @@ export default function CreateTask() {
                   rootGroups={rootGroups}
                   globalMap={globalMap}
                   category={form.category}
+                  services={taskServices.all}
                   activeRoot={rootKey}
-                  descriptionRequired={isOtherCategoryKey(form.category)}
+                  descriptionRequired={taskServices.all.some(isOtherCategoryKey)}
                   onPickCategory={pickCategoryTile}
-                  onPickService={handleCategoryPick}
+                  onPickService={taskServices.toggle}
                 >
                   {sections.description}
                 </PublishFirstStep>
