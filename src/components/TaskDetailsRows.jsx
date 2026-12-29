@@ -69,17 +69,23 @@ export default function TaskDetailsRows({ task, compact = false, showTaskDetails
     const serviceKey = actionableCategoryKey(task);
     const serviceRow = categoryMap[serviceKey];
     const categoryKey = task.parent_category_key || rootOf(serviceRow, categoryMap)?.category_key || '';
+    // ── A TASK MAY ASK FOR MORE THAN ONE SERVICE ────────────────────────────
+    // The publisher can tick several services for one job. They are printed
+    // together, in the order they were chosen, under the same label.
+    const chosenServices = Array.isArray(task.category_details?.services) && task.category_details.services.length > 1
+      ? task.category_details.services
+      : [serviceKey];
+    const serviceValue = chosenServices
+      .map((k) => localizedCategoryLabel(k, categoryMap[k], lang, t))
+      .join(' · ');
     if (categoryKey && categoryKey !== serviceKey) {
       detailRows.push({
         label: t('tdr_category'),
         value: localizedCategoryLabel(categoryKey, categoryMap[categoryKey], lang, t),
       });
-      detailRows.push({
-        label: t('tdr_service_type'),
-        value: localizedCategoryLabel(serviceKey, serviceRow, lang, t),
-      });
+      detailRows.push({ label: t('tdr_service_type'), value: serviceValue });
     } else {
-      detailRows.push({ label: t('tdr_category'), value: localizedCategoryLabel(serviceKey, serviceRow, lang, t) });
+      detailRows.push({ label: t('tdr_category'), value: serviceValue });
     }
   }
 
