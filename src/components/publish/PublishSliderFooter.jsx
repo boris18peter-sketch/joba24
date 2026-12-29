@@ -52,7 +52,10 @@ export default function PublishSliderFooter({
       borderTop: '1px solid var(--pub-border)',
       // The home-indicator inset, unless the keyboard is up — then the bar sits
       // directly on the keyboard and the inset would leave a gap above it.
-      padding: '0 24px max(10px, var(--j-kb-safe, env(safe-area-inset-bottom)))',
+      // The consent notice is pinned to the bottom of the viewport, so its real
+      // height is reserved here while it is on screen: the publish button is
+      // the one control that must never end up underneath it.
+      padding: '0 24px calc(max(10px, var(--j-kb-safe, env(safe-area-inset-bottom))) + var(--consent-banner-h, 0px))',
     }}>
       <SliderWorkerGroup category={category} city={city} />
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { Check, ChevronDown } from 'lucide-react';
+import { Check, ChevronDown, Plus } from 'lucide-react';
 import { categoryIcon } from '@/components/empty/categoryIcons';
 import CategoryCarousel from '@/components/empty/CategoryCarousel';
 import { localizedCategoryLabel } from '@/lib/brand/categoryLabels';
@@ -87,14 +87,21 @@ export default function PublishFirstStep({
     && chosen[0] === selectedRoot.key && services.length > 1;
   const hasService = chosen.length > 0 && !rootOnly;
 
-  // ── THE RAIL FOLDS, THE SERVICES DO NOT ───────────────────────────────────
+  // ── THE RAIL FOLDS, THE SERVICES FOLD WITH IT ─────────────────────────────
   // After a category is chosen the rail of nine trades has done its work, so it
-  // collapses into one quiet pill that can be opened again. The services stay:
-  // they are the question being answered, and a second service can only be
-  // picked from a list that is on screen.
+  // collapses into one quiet pill that can be opened again.
   const [railOpen, setRailOpen] = useState(false);
   const railCollapsed = !railOpen && (!!activeRoot || hasService);
   const RootIcon = categoryIcon(selectedRoot?.key, globalMap);
+
+  // ── AND THE SERVICE LIST FOLDS AWAY ONCE IT HAS BEEN ANSWERED ─────────────
+  // A rail of twenty chips stays on screen after the choice, taking the room the
+  // next question needs. Once a service is picked the chips fold and the choice
+  // remains as a bubble, exactly as the category does — and the "+" beside it
+  // opens them again, where a second and third service can be added and the
+  // list deliberately STAYS open until the publisher moves on.
+  const [addingMore, setAddingMore] = useState(false);
+  const chipsVisible = !hasService || addingMore;
 
   // ── SCROLL ONLY WHEN THE PUBLISHER CHOSE ──────────────────────────────────
   // A prefilled category opens the screen with its sections already there; that
@@ -169,56 +176,84 @@ export default function PublishFirstStep({
 
       {/* ── 2. THE SERVICES OF THE CHOSEN CATEGORY ──────────────────────────
           Only what the category actually offers, as chips that take exactly the
-          width their own text needs. Several may be ticked at once: a tap adds,
-          a second tap on the same chip removes. "אחר" is the catalogue's own
-          catch-all and is always last. */}
+          width their own text needs. The list folds the moment a service is
+          picked; the "+" beside the chosen service opens it again, and there it
+          stays open so a second and third can be added in one go. "אחר" is the
+          catalogue's own catch-all and is always last. */}
       {selectedRoot && services.length > 0 && (
         <div ref={servicesRef} style={{ paddingTop: 22 }}>
-          <h3 style={{
-            margin: '0 0 4px', fontSize: 17, fontWeight: 800,
-            letterSpacing: -0.3, color: 'var(--text-1)',
-          }}>
-            איזה שירות צריך?
-          </h3>
-          <p style={{ margin: '0 0 10px', fontSize: 13, color: 'var(--text-2)' }}>
-            אפשר לבחור יותר מאחד
-          </p>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            {services.map((service, index) => {
-              const active = chosen.includes(service.value);
-              return (
-                <motion.button
-                  key={service.value}
+          {chipsVisible ? (
+            <>
+              <h3 style={{
+                margin: '0 0 10px', fontSize: 17, fontWeight: 800,
+                letterSpacing: -0.3, color: 'var(--text-1)',
+              }}>
+                איזה שירות צריך?
+              </h3>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {services.map((service, index) => {
+                  const active = chosen.includes(service.value);
+                  return (
+                    <motion.button
+                      key={service.value}
+                      type="button"
+                      onClick={() => onPickService?.(service.value)}
+                      aria-pressed={active}
+                      initial={reduce ? false : { opacity: 0, y: 5 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={
+                        reduce
+                          ? { duration: 0 }
+                          : { duration: 0.2, delay: Math.min(index * 0.03, 0.3), ease: [0.32, 0.72, 0, 1] }
+                      }
+                      whileTap={reduce ? undefined : { scale: 0.96 }}
+                      className="j-svc-chip"
+                      style={{
+                        display: 'inline-flex', alignItems: 'center', gap: 6,
+                        borderRadius: 999,
+                        border: `1.5px solid ${active ? 'var(--brand-primary)' : 'var(--border-1)'}`,
+                        background: active ? 'var(--brand-primary)' : 'var(--surface-2)',
+                        color: active ? '#ffffff' : 'var(--text-1)',
+                        fontWeight: 700, whiteSpace: 'nowrap',
+                        fontFamily: 'inherit', cursor: 'pointer',
+                        transition: 'background 0.16s, border-color 0.16s, color 0.16s',
+                        WebkitTapHighlightColor: 'transparent',
+                      }}
+                    >
+                      {active && <Check size={15} strokeWidth={3} />}
+                      {labelOf(service.value, globalMap?.[service.value], service.label)}
+                    </motion.button>
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            // The answer, folded: what was chosen and the one control that adds
+            // another. Tapping the bubble opens the list again, exactly like +.
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+              {chosen.map((value) => (
+                <button
+                  key={value}
                   type="button"
-                  onClick={() => onPickService?.(service.value)}
-                  aria-pressed={active}
-                  initial={reduce ? false : { opacity: 0, y: 5 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={
-                    reduce
-                      ? { duration: 0 }
-                      : { duration: 0.2, delay: Math.min(index * 0.03, 0.3), ease: [0.32, 0.72, 0, 1] }
-                  }
-                  whileTap={reduce ? undefined : { scale: 0.96 }}
-                  className="j-svc-chip"
-                  style={{
-                    display: 'inline-flex', alignItems: 'center', gap: 6,
-                    borderRadius: 999,
-                    border: `1.5px solid ${active ? 'var(--brand-primary)' : 'var(--border-1)'}`,
-                    background: active ? 'var(--brand-primary)' : 'var(--surface-2)',
-                    color: active ? '#ffffff' : 'var(--text-1)',
-                    fontWeight: 700, whiteSpace: 'nowrap',
-                    fontFamily: 'inherit', cursor: 'pointer',
-                    transition: 'background 0.16s, border-color 0.16s, color 0.16s',
-                    WebkitTapHighlightColor: 'transparent',
-                  }}
+                  className="j-pub-pill"
+                  onClick={() => setAddingMore(true)}
                 >
-                  {active && <Check size={15} strokeWidth={3} />}
-                  {labelOf(service.value, globalMap?.[service.value], service.label)}
-                </motion.button>
-              );
-            })}
-          </div>
+                  <span style={{ display: 'flex', color: 'var(--brand-primary)' }}>
+                    <Check size={16} strokeWidth={3} />
+                  </span>
+                  {labelOf(value, globalMap?.[value], services.find(s => s.value === value)?.label)}
+                </button>
+              ))}
+              <button
+                type="button"
+                className="j-pub-add"
+                aria-label="הוספת שירות"
+                onClick={() => setAddingMore(true)}
+              >
+                <Plus size={20} strokeWidth={2.6} />
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -267,9 +302,20 @@ export default function PublishFirstStep({
           -webkit-tap-highlight-color: transparent;
         }
         .j-svc-chip { height: 44px; padding: 0 16px; font-size: 14.5px; }
+        /* The one control that opens the service list again: the same height and
+           the same quiet surface as the chosen bubble it sits beside, so it
+           reads as "another one of these" rather than as a second action. */
+        .j-pub-add {
+          display: inline-flex; align-items: center; justify-content: center;
+          width: 40px; height: 40px; border-radius: 999px;
+          background: var(--surface-2); border: 1.5px dashed var(--brand-primary);
+          color: var(--brand-primary); cursor: pointer;
+          -webkit-tap-highlight-color: transparent;
+        }
         @media (min-width: 700px) {
           .j-pub-pill { height: 48px; padding: 0 16px 0 18px; font-size: 16.5px; gap: 10px; }
           .j-svc-chip { height: 52px; padding: 0 22px; font-size: 16.5px; gap: 8px; }
+          .j-pub-add { width: 48px; height: 48px; }
         }
       `}</style>
     </div>

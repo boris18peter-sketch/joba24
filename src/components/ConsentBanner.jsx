@@ -77,17 +77,23 @@ export default function ConsentBanner() {
   const copy = he
     ? {
         title: 'אנחנו משתמשים בקובצי Cookie',
-        body: 'אנחנו משתמשים ב-Cookie למדידת שימוש ולהצגת פרסום רלוונטי.',
+        // ── ONE LINE, ALWAYS ─────────────────────────────────────────────────
+        // The sentence, the two choices and the policy link all share ONE row.
+        // On a phone the longer wording wrapped to three lines, and the notice
+        // then sat on the publish button of the task form — the last thing a
+        // visitor needs in the way of finishing. Short copy, a short decline
+        // label and a no-wrap line keep it one slim strip on every screen.
+        body: 'קובצי Cookie למדידה ופרסום.',
         accept: 'אישור',
-        decline: 'המשך בלי אישור',
-        policy: 'מדיניות הפרטיות',
+        decline: 'בלי אישור',
+        policy: 'פרטיות',
       }
     : {
         title: 'We use cookies',
-        body: 'We use cookies to measure usage and show relevant ads.',
+        body: 'Cookies for measurement and ads.',
         accept: 'Accept',
-        decline: 'Continue without accepting',
-        policy: 'Privacy policy',
+        decline: 'Decline',
+        policy: 'Privacy',
       };
 
   const choose = (choice) => {
@@ -125,9 +131,9 @@ export default function ConsentBanner() {
           pointerEvents: 'auto',
           display: 'flex',
           alignItems: 'center',
-          gap: 10,
-          padding: '8px 14px',
-          paddingBottom: 'max(8px, env(safe-area-inset-bottom))',
+          gap: 8,
+          padding: '6px 12px',
+          paddingBottom: 'max(6px, env(safe-area-inset-bottom))',
           borderLeft: 'none',
           borderRight: 'none',
           borderBottom: 'none',
@@ -136,7 +142,10 @@ export default function ConsentBanner() {
       >
         <Cookie size={15} color="var(--brand-primary)" style={{ flexShrink: 0 }} />
 
-        <span style={{ flex: 1, minWidth: 0, fontSize: 11.5, lineHeight: 1.45, color: 'var(--text-2)' }}>
+        <span style={{
+          flex: 1, minWidth: 0, fontSize: 11.5, lineHeight: 1.4, color: 'var(--text-2)',
+          whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+        }}>
           {copy.body}{' '}
           <Link to="/privacy" style={{ color: 'var(--brand-primary)', fontWeight: 700, textDecoration: 'underline' }}>
             {copy.policy}
@@ -146,14 +155,14 @@ export default function ConsentBanner() {
         <button
           onClick={() => choose(CONSENT_DENIED)}
           className="j-btn j-btn-ghost"
-          style={{ flexShrink: 0, height: 30, minHeight: 30, padding: '0 12px', fontSize: 11.5 }}
+          style={{ flexShrink: 0, height: 28, minHeight: 28, padding: '0 10px', fontSize: 11.5, whiteSpace: 'nowrap' }}
         >
           {copy.decline}
         </button>
         <button
           onClick={() => choose(CONSENT_GRANTED)}
           className="j-btn j-btn-primary"
-          style={{ flexShrink: 0, height: 30, minHeight: 30, padding: '0 14px', fontSize: 11.5 }}
+          style={{ flexShrink: 0, height: 28, minHeight: 28, padding: '0 12px', fontSize: 11.5, whiteSpace: 'nowrap' }}
         >
           {copy.accept}
         </button>

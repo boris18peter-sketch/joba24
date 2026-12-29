@@ -54,7 +54,6 @@ import PublishFirstStep from '@/components/publish/PublishFirstStep';
 import PriceSection from '@/components/publish/PriceSection';
 import CategoryServiceSelector from '@/components/CategoryServiceSelector';
 import usePricePrefetch from '@/hooks/usePricePrefetch';
-import PublishHelpVideo from '@/components/publish/PublishHelpVideo';
 import { showPermissionPopup } from '@/lib/permissionPopup';
 import PublishMediaUploader from '@/components/publish/PublishMediaUploader';
 import WorkerAvailabilityIndicator from '@/components/WorkerAvailabilityIndicator';
@@ -1604,23 +1603,16 @@ export default function CreateTask() {
     }
   };
 
-  // ── LEAVING THE FORM puts the publisher back where he was ────────────────
-  // The guest flag comes first (the feed refuses to render without it, and the
-  // guest gate would bounce him straight back into this form), then the history
-  // is walked back one step. `idx` is 0 on the first entry of the session, which
-  // is the case where "back" would leave the app entirely.
+  // ── LEAVING THE FORM PUTS THE PUBLISHER BACK WHERE HE CAME FROM ──────────
+  // The guest flag comes first (the feed refuses to render without it), then the
+  // history is walked back one step. This used to send every GUEST to the feed
+  // instead of back, so a visitor who opened the form from a task, the map or a
+  // public page lost his place and the × felt like a reset. Guests and signed-in
+  // users now leave the same way: one step back, and home only when this is the
+  // first entry of the session and there is nothing behind it.
   const closeForm = () => {
     // The DRAFT stays, so nothing typed is lost — the form resumes it on return.
     if (!isAuthenticated && !isGuest) enterGuestMode();
-    // ── A VISITOR CLOSES TO THE FEED, NOT TO THE PREVIOUS SCREEN ────────────
-    // This form is where the first-run flow ENDS, so "back" landed on the
-    // explainer screens — or, with a stored publish track, straight back into
-    // this form, which made the × look dead. Closing is closing: it opens the
-    // app. A signed-in user still returns to the screen they came from.
-    if (!isAuthenticated) {
-      navigate('/', { replace: true });
-      return;
-    }
     const idx = window.history.state?.idx ?? 0;
     if (idx > 0) navigate(-1);
     else navigate('/');
@@ -1858,10 +1850,6 @@ export default function CreateTask() {
           </div>
         );
       })()}
-
-      {/* The explainer video: a slim strip belonging to the form's own header —
-          pinned under it, never floating over a field, dismissible with one ×. */}
-      <PublishHelpVideo />
 
       {/* ── THE SCROLLER, IN BOTH FORMS ─────────────────────────────────────
           The long form is one long column of sections, so it keeps its padding
@@ -2377,7 +2365,7 @@ export default function CreateTask() {
           the screen. Same handler, same validation, same double-publish guard —
           only its position changed. */}
       {!isSliderForm && (
-        <div ref={fieldRefs.publishBtn} style={{ flexShrink: 0, background: 'var(--pub-bg)', borderTop: '1px solid var(--pub-border)', padding: '2px 16px max(8px, env(safe-area-inset-bottom))' }}>
+        <div ref={fieldRefs.publishBtn} style={{ flexShrink: 0, background: 'var(--pub-bg)', borderTop: '1px solid var(--pub-border)', padding: '2px 16px calc(max(8px, env(safe-area-inset-bottom)) + var(--consent-banner-h, 0px))' }}>
           {/* ── THE BAR'S ONE QUIET ROW ───────────────────────────────────────
               Two things belong beside the publish button and neither may take
               height from it: the reassurance that pressing it costs nothing
