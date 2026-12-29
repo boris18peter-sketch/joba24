@@ -1,4 +1,4 @@
-import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Outlet, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import BottomNav from '@/components/BottomNav';
 import AppHeader from '@/components/AppHeader';
 import { Home, Map, Plus, User, MessageCircle, Loader2 } from 'lucide-react';
@@ -938,7 +938,18 @@ export default function Layout() {
       );
     }
     if (!effectiveGuest) {
-      return <AppLoading />;
+      // ── A DEAD END IS NOT A DESTINATION ──────────────────────────────────
+      // This returned the loading screen and left the visitor on it FOR GOOD.
+      // The effect above only ever navigates a FIRST-RUN visitor, so a
+      // returning visitor whose session had expired — and who is not a guest,
+      // because guest mode is cleared on sign-in — had nowhere to be sent: the
+      // render kept returning the splash, no navigation ever came, and the
+      // screen sat there until it accused itself ("ההפעלה מתארכת יותר מהרגיל").
+      //
+      // A signed-out visitor belongs on the entry screen: sign in, or continue
+      // as a guest. That is a real screen with real ways forward, so the loader
+      // can never be the last thing they see.
+      return <Navigate to="/welcome" replace />;
     }
     // Guest: only home is allowed. If not on home yet, wait for the redirect to fire.
     if (location.pathname !== '/') {
