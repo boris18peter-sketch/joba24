@@ -110,14 +110,20 @@ export default function PublishMediaUploader({
   ];
 
   // ── THE ONE ACTION ─────────────────────────────────────────────────────────
-  // A quiet square in the form's own action colour: big enough to hit, small
-  // enough that it does not read as the point of the field.
+  // A 36px square holding a picture icon was the whole invitation to attach
+  // something: half a row of empty width beside it, and no word saying what it
+  // did. It is now the LEFT HALF of the row — the same height, fill and radius
+  // as the dictation button beside it — carrying its own name, "העלאת מדיה".
+  // Half the row each, so the pair is symmetrical; 46px tall, so it is a real
+  // tap target without turning into the loudest thing in the field.
   const iconBtn = {
-    display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-    width: 36, height: 36, borderRadius: 10, flexShrink: 0,
-    background: 'var(--surface-3)', border: 'none', cursor: 'pointer',
+    flex: '1 1 0', minWidth: 0,
+    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7,
+    height: 46, padding: '0 10px', borderRadius: 12,
+    background: 'var(--brand-primary-light)', border: '1px solid var(--border-2)',
+    cursor: 'pointer',
     color: 'var(--brand-primary)',
-    minHeight: 'unset', minWidth: 'unset',
+    fontFamily: 'inherit', fontSize: 14, fontWeight: 800,
     WebkitTapHighlightColor: 'transparent',
   };
 
@@ -162,17 +168,18 @@ export default function PublishMediaUploader({
           empty band on one side. The category now GROWS into that space (see
           CategoryServiceSelector), so the two square actions and the category
           fill the row exactly, with one even gap between each of them. */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         {showUpload && (
           <button
             type="button"
             onClick={() => setMenuOpen(true)}
             disabled={uploading}
             style={iconBtn}
-            aria-label="הוספת מדיה"
-            title="הוספת מדיה"
+            aria-label="העלאת מדיה"
+            title="העלאת מדיה"
           >
-            {uploading ? <Loader2 size={17} className="animate-spin" /> : <ImagePlus size={17} strokeWidth={2.2} />}
+            {uploading ? <Loader2 size={18} className="animate-spin" /> : <ImagePlus size={18} strokeWidth={2.2} />}
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>העלאת מדיה</span>
           </button>
         )}
         {actions}

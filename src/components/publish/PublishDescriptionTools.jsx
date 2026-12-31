@@ -6,11 +6,26 @@ import { useLanguage } from '@/lib/LanguageContext';
  * PublishDescriptionTools — the two controls that belong to the WORDS:
  * dictation, and which category this task is.
  *
- * Both used to sit somewhere else: dictation as a text link beside the heading
- * (above the box it writes into), and the category as a full-width row of its
- * own under the box with two lines of explanation beneath it. Neither needed a
- * line of its own, so both are here — on the same row as the attach button,
- * where a publisher already is while describing the job.
+ * ── A BUTTON WITH A WORD ON IT, NOT A LONE ICON ────────────────────────────
+ * Dictation used to be a 36px square holding a microphone, beside another 36px
+ * square holding a picture, on a row that had half a screen of empty width left
+ * over. Two small symbols at one edge read as an afterthought: nobody could tell
+ * what they did without pressing one, and the width they were given said they
+ * did not matter.
+ *
+ * They are now TWO EQUAL BUTTONS that share the row exactly — half each, the
+ * same height, the same fill, an icon and its word. Dictation says "הקלטת תיאור"
+ * and the attach button beside it says "העלאת מדיה" (see PublishMediaUploader),
+ * so both are understood at a glance, the row is symmetrical, and the pair sits
+ * in the field like it belongs to it. The size is deliberately restrained — a
+ * field's tools must stay quieter than the field itself.
+ *
+ * ── THE CATEGORY TAKES ITS OWN LINE ────────────────────────────────────────
+ * The category picker used to share this row and competed with the buttons for
+ * the same width. It is a different question ("which trade is this?") from the
+ * two tools, so when it is shown it wraps onto its own full-width line and the
+ * buttons keep their symmetry. The step-by-step form asks the category on the
+ * tiles above the field and switches it off here entirely.
  */
 export default function PublishDescriptionTools({
   recording, transcribing, onToggleRecording,
@@ -31,29 +46,34 @@ export default function PublishDescriptionTools({
         aria-label={label}
         title={label}
         style={{
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          width: 36, height: 36, borderRadius: 10, flexShrink: 0,
-          border: 'none', cursor: 'pointer',
-          background: recording ? 'var(--color-danger-bg)' : 'var(--surface-3)',
+          flex: '1 1 0', minWidth: 0,
+          display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7,
+          height: 46, padding: '0 10px', borderRadius: 12,
+          border: `1px solid ${recording ? 'var(--color-danger-border)' : 'var(--border-2)'}`,
+          background: recording ? 'var(--color-danger-bg)' : 'var(--brand-primary-light)',
           color: recording ? 'var(--color-danger)' : 'var(--brand-primary)',
-          minHeight: 'unset', minWidth: 'unset',
+          fontFamily: 'inherit', fontSize: 14, fontWeight: 800,
+          cursor: transcribing ? 'default' : 'pointer',
           WebkitTapHighlightColor: 'transparent',
         }}
       >
         {transcribing
-          ? <Loader2 size={16} className="animate-spin" />
-          : recording ? <MicOff size={16} strokeWidth={2.2} /> : <Mic size={16} strokeWidth={2.2} />}
+          ? <Loader2 size={18} className="animate-spin" />
+          : recording ? <MicOff size={18} strokeWidth={2.2} /> : <Mic size={18} strokeWidth={2.2} />}
+        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
       </button>
 
       {showCategory && (
-        <CategoryServiceSelector
-          compact
-          value={category}
-          allowHistorical={allowHistorical}
-          onRootChange={onRootChange}
-          resolveRoot={resolveRoot}
-          onChange={onCategoryChange}
-        />
+        <div style={{ flex: '1 0 100%', minWidth: 0 }}>
+          <CategoryServiceSelector
+            compact
+            value={category}
+            allowHistorical={allowHistorical}
+            onRootChange={onRootChange}
+            resolveRoot={resolveRoot}
+            onChange={onCategoryChange}
+          />
+        </div>
       )}
     </>
   );

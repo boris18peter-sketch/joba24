@@ -598,7 +598,7 @@ export const he = {
     detailed_description: 'תיאור מפורט',
     processing: 'מעבד...',
     stop_recording: 'עצור הקלטה',
-    record_description: 'הקלט תיאור',
+    record_description: 'הקלטת תיאור',
     recording_press_stop: 'מקליט... לחץ עצור כשסיימת',
     media: 'מדיה',
     add_photos_video: 'הוסף תמונות / סרטון',

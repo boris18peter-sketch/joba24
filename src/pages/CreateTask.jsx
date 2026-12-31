@@ -2445,15 +2445,22 @@ export default function CreateTask() {
           canNext={wizardCanAdvance}
           missing={wizardMissing}
           onMissing={() => {
-            // The greyed action was pressed: open the answer this step is still
-            // waiting for, so the field is under the thumb and the keyboard is
-            // already up. When this step holds nothing missing, the press falls
-            // back to the step that does.
+            // ── THE PRESS ONLY OPENS THE ANSWER, IT NEVER SCOLD ───────────────
+            // The greyed action is pressed at the exact moment the publisher is
+            // asking "what is missing here?", so the answer is the FIELD itself:
+            // it is brought into view and focused, and the keyboard is already
+            // up. That is the whole response.
+            //
+            // It used to mark every required field in the form at once, which
+            // painted red under this step's field and under the fields of steps
+            // the publisher had not reached yet, plus a red banner above them —
+            // one unanswered question turned into a screen full of faults. The
+            // step already says what it is waiting for, in grey, under the
+            // button; nothing here may raise its voice.
             const el = fieldRefs[wizardKey]?.current;
-            showRequiredErrors(collectRequiredErrors());
             if (!el) return;
             el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            el.querySelector?.('input,textarea')?.focus();
+            if (!String(wizardMissing).startsWith('בחירת')) el.querySelector?.('input,textarea')?.focus();
           }}
           onBack={() => setStepIdx(i => Math.max(0, i - 1))}
           onNext={() => {
