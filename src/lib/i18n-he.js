@@ -718,7 +718,7 @@ export const he = {
     ct_num_hours: 'מספר שעות',
     ct_from_schedule: 'מחושב מהמועדים שנבחרו ✓',
     ct_auto_calc: '⚡ חישוב אוטומטי',
-    ct_total: 'סה"כ לתשלום',
+    ct_total: 'סה"כ תקציב',
     ct_enter_rate: 'הזן מחיר לשעה כדי לחשב את המחיר הסופי',
     ct_enter_rate_hours: 'הזן מחיר לשעה ומספר שעות כדי לחשב את המחיר הסופי',
     ct_price_locked: '⛔ לא ניתן לשנות מחיר — קיימות בקשות פעילות',

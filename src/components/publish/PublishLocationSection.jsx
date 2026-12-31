@@ -51,6 +51,10 @@ export default function PublishLocationSection({
               setErrors(p => ({ ...p, location_name: true }));
             }
           }}
+          // An address filled in for the publisher (a restored draft, the link
+          // they arrived on, the phone's own location) is confirmed the moment
+          // it lands, so the step can move on without them having to retype it.
+          onExternalConfirm={() => setAddressConfirmed(true)}
           onSelect={({ location_name, city, lat, lng }) => {
             if (location_name) {
               set('location_name', location_name);

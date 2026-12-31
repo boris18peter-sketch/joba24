@@ -34,6 +34,9 @@ import { useLanguage } from '@/lib/LanguageContext';
  * The description field is only focused by the publisher's own tap. Opening a
  * keyboard by itself would cover the categories they are still choosing from.
  */
+/** How many services a trade shows before the rest go behind one control. */
+const COMMON_SERVICES = 8;
+
 const cleanLabel = (raw, fallback = '') => {
   const value = String(raw || fallback || '');
   return value.replace(/^[^\p{L}\p{N}]+/u, '').trim() || value;
@@ -111,6 +114,32 @@ export default function PublishFirstStep({
   // puts the list back to its resting state, which is what makes the fold after
   // a pick visible every single time.
   useEffect(() => { setAddingMore(false); }, [selectedRoot?.key]);
+
+  // ── THE COMMON ONES FIRST, THE REST ON REQUEST ────────────────────────────
+  // Some trades offer fifteen services. Shown all at once they are a wall of
+  // bubbles that hides the three anybody actually wants, and a publisher who
+  // came for "נזילה" has to read the whole trade to find it. The eight most
+  // common are shown; everything else sits behind one control that says how
+  // many there are, so nothing is hidden — it is only put in order.
+  //
+  // "אחר" is the exception: it is the catch-all that must always be reachable
+  // (a job the list does not name), so it stays visible whether the rest is
+  // open or closed, and it stays last.
+  const [allServices, setAllServices] = useState(false);
+  useEffect(() => { setAllServices(false); }, [selectedRoot?.key]);
+  const isOtherService = (key) => key === 'other' || /_other$/.test(key || '');
+  const otherService = services.find((s) => isOtherService(s.value)) || null;
+  const namedServices = services.filter((s) => s !== otherService);
+  const hiddenServices = namedServices.slice(COMMON_SERVICES);
+  const visibleServices = allServices
+    ? services
+    // A service that is already chosen is always shown, even if it is one of the
+    // rarer ones: a tick that is not on screen cannot be unticked.
+    : [
+      ...namedServices.slice(0, COMMON_SERVICES),
+      ...namedServices.slice(COMMON_SERVICES).filter((s) => chosen.includes(s.value)),
+      ...(otherService ? [otherService] : []),
+    ];
 
   // ── SCROLL ONLY WHEN THE PUBLISHER CHOSE ──────────────────────────────────
   // A prefilled category opens the screen with its sections already there; that
@@ -200,7 +229,7 @@ export default function PublishFirstStep({
                 איזה שירות צריך?
               </h3>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                {services.map((service, index) => {
+                {visibleServices.map((service, index) => {
                   const active = chosen.includes(service.value);
                   return (
                     <motion.button
@@ -244,6 +273,37 @@ export default function PublishFirstStep({
                     </motion.button>
                   );
                 })}
+
+                {/* ── THE REST OF THE TRADE, NAMED AND COUNTED ────────────────
+                    One quiet control at the end of the row: it says how many are
+                    behind it, so a publisher looking for a rarer service knows
+                    it exists instead of concluding the list is complete. It is
+                    the same shape as a chip and never competes with one. */}
+                {hiddenServices.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setAllServices((v) => !v)}
+                    aria-expanded={allServices}
+                    className="j-svc-chip"
+                    style={{
+                      display: 'inline-flex', alignItems: 'center', gap: 5,
+                      borderRadius: 999,
+                      border: '1.5px dashed var(--border-2)',
+                      background: 'transparent',
+                      color: 'var(--brand-primary)',
+                      fontWeight: 800, whiteSpace: 'nowrap',
+                      fontFamily: 'inherit', cursor: 'pointer',
+                      WebkitTapHighlightColor: 'transparent',
+                    }}
+                  >
+                    {allServices ? 'פחות שירותים' : `שירותים נוספים (${hiddenServices.length})`}
+                    <ChevronDown
+                      size={15}
+                      strokeWidth={2.6}
+                      style={{ transition: 'transform 0.18s ease', transform: allServices ? 'rotate(180deg)' : 'none' }}
+                    />
+                  </button>
+                )}
               </div>
             </>
           ) : (

@@ -22,14 +22,21 @@ import { hasCapacitorBridge, isAndroidWebView } from '@/lib/nativeEnv';
  * the banner there would mean the notification was never seen at all, so the
  * browser keeps its banners and only an installed app applies this rule.
  *
- * ── WHY IT ASKS RATHER THAN ASSUMES ────────────────────────────────────────
- * Permission can be granted or withdrawn at any moment (the phone's own
- * settings, a reinstall). It is read on mount, on every return to the
- * foreground, and whenever a push actually arrives — three cheap checks that
- * keep the answer true instead of one answer frozen at launch. The default is
- * "not receiving", so a check that has not finished yet leaves the banners on:
- * a duplicate is better than a notification nobody saw.
+ * ── TWO PIECES OF EVIDENCE, BECAUSE ONE IS NOT ALWAYS AVAILABLE ────────────
+ *  1. The permission itself, read from the native bridge. It is the cleanest
+ *     answer, and it is re-read on every return to the foreground so a
+ *     permission changed in the phone's own settings is followed.
+ *  2. A push that actually ARRIVED while the app was open. The Android app runs
+ *     the site from the server, so its JavaScript bridge — and with it the
+ *     permission check — is not injected there at all. A delivered message is
+ *     proof the phone is receiving them, which is the only fact this decision
+ *     needs; it is remembered so the very next launch starts in the right state.
+ *
+ * The default is "not receiving": a check that has not finished yet leaves the
+ * banners on, because a duplicate is better than a notification nobody saw.
  */
+const RECEIVED_KEY = 'joba24_push_received';
+
 export default function PushMirrorGate() {
   useEffect(() => {
     const native = hasCapacitorBridge() || isAndroidWebView();
@@ -40,34 +47,44 @@ export default function PushMirrorGate() {
 
     let alive = true;
 
+    // Evidence 2 — a push has reached this phone before.
+    let receivedBefore = false;
+    try { receivedBefore = localStorage.getItem(RECEIVED_KEY) === '1'; } catch { receivedBefore = false; }
+    if (receivedBefore) setDevicePushEnabled(true);
+
+    // Evidence 1 — the permission the phone is actually holding.
     const read = async () => {
+      if (!hasCapacitorBridge()) return;
       let granted = false;
       try {
-        if (hasCapacitorBridge()) {
-          const { FirebaseMessaging } = await import('@capacitor-firebase/messaging');
-          const { receive } = await FirebaseMessaging.checkPermissions();
-          granted = receive === 'granted';
-        }
+        const { FirebaseMessaging } = await import('@capacitor-firebase/messaging');
+        const { receive } = await FirebaseMessaging.checkPermissions();
+        granted = receive === 'granted';
       } catch {
         granted = false;
       }
-      if (alive) setDevicePushEnabled(granted);
+      if (alive && granted) setDevicePushEnabled(true);
     };
 
     read();
+
+    // A push arriving in the foreground is both the proof and the moment the
+    // rule starts applying.
+    const onPush = () => {
+      try { localStorage.setItem(RECEIVED_KEY, '1'); } catch { /* private mode */ }
+      setDevicePushEnabled(true);
+    };
 
     const onVisible = () => {
       if (document.visibilityState === 'visible') read();
     };
     document.addEventListener('visibilitychange', onVisible);
-    // The app's own foreground handler fires this the moment a push lands, so a
-    // permission granted a second ago is already reflected by the next event.
-    window.addEventListener('joba24:push-received', read);
+    window.addEventListener('joba24:push-received', onPush);
 
     return () => {
       alive = false;
       document.removeEventListener('visibilitychange', onVisible);
-      window.removeEventListener('joba24:push-received', read);
+      window.removeEventListener('joba24:push-received', onPush);
     };
   }, []);
 

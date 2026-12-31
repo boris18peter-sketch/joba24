@@ -60,7 +60,7 @@ const placeLabel = (item = {}) => {
  * - Surfaces recently used addresses for fast reuse.
  * - Allows free-text input and confirms via selection.
  */
-export default function AddressAutocomplete({ value, onSelect, error, onBlur, initialConfirmed = false }) {
+export default function AddressAutocomplete({ value, onSelect, error, onBlur, initialConfirmed = false, onExternalConfirm }) {
   const [query, setQuery] = useState(value || '');
   const [suggestions, setSuggestions] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -110,7 +110,19 @@ export default function AddressAutocomplete({ value, onSelect, error, onBlur, in
   // Sync if parent resets value or sets it externally
   useEffect(() => {
     if (!value) { setQuery(''); setConfirmed(false); }
-    else if (value !== query) { setQuery(value); if (value) setConfirmed(true); }
+    else if (value !== query) {
+      setQuery(value);
+      if (value) {
+        setConfirmed(true);
+        // ── AN ADDRESS THAT ARRIVED BY ITSELF IS STILL AN ADDRESS ────────────
+        // The field looked answered here while the FORM still counted it as
+        // unanswered — the box was filled, and "לשלב הבא" stayed grey. Whenever
+        // the value is set from outside (a restored draft, a repost, the
+        // campaign link, a location the app found by itself) the parent is told
+        // the address is confirmed, so the two can never disagree again.
+        onExternalConfirm?.();
+      }
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
 

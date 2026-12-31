@@ -44,6 +44,7 @@ import TaskChatInterface from '@/components/TaskChatInterface';
 import { useJobaSettings } from '@/hooks/useJobaSettings';
 import { isTaskFormFieldOn, taskFormSectionOrder, TASK_FORM_SECTIONS } from '@/lib/taskFormFields';
 import PublishSliderFooter from '@/components/publish/PublishSliderFooter';
+import { wizardSectionKeysFor } from '@/lib/publishWizardSteps';
 import SectionCard from '@/components/publish/SectionCard';
 import PublishRequirementsCard from '@/components/publish/PublishRequirementsCard';
 import PublishStoryCard from '@/components/publish/PublishStoryCard';
@@ -665,23 +666,8 @@ export default function CreateTask() {
     try { localStorage.setItem(STEP_KEY, String(stepIdx)); } catch (_) { /* ignore */ }
   }, [stepIdx, isSliderForm, isEditMode, isRepost]);
 
-  // A step per section the admin left switched ON. The 'schedule' card holds
-  // three separate questions, so it stands as long as ANY of them is on —
-  // exactly the rule the card itself follows, which is what stops the slider
-  // from ever showing an empty step.
-  const STEP_CONTAINERS = { schedule: ['expiry', 'urgency', 'exact_datetime'] };
-  const wizardSectionKeys = (() => {
-    const keys = sectionOrder.filter(key =>
-      (STEP_CONTAINERS[key] || [key]).some(fieldOn));
-    // ── THE FIRST SCREEN LEADS, AND IT IS THE DESCRIPTION'S ─────────────────
-    // The opening screen now asks the category, then the service, then for the
-    // words — all on one screen. It IS the description step, so the description
-    // leads the slider and every other step keeps the order the admin gave it.
-    if (!isTilesForm) return keys;
-    return keys.includes('description')
-      ? ['description', ...keys.filter(k => k !== 'description')]
-      : keys;
-  })();
+  // A step per section the admin left switched ON (see publishWizardSteps).
+  const wizardSectionKeys = wizardSectionKeysFor({ sectionOrder, fieldOn, isTilesForm });
   // The catch-all trade ("אחר") has no service to stand in for the words, so it
   // is the one choice that genuinely has to be described.
   const isOtherCategoryKey = (key) => key === 'other' || /_other$/.test(key || '');
@@ -2458,6 +2444,17 @@ export default function CreateTask() {
           isLast={stepIdx === wizardTotal - 1}
           canNext={wizardCanAdvance}
           missing={wizardMissing}
+          onMissing={() => {
+            // The greyed action was pressed: open the answer this step is still
+            // waiting for, so the field is under the thumb and the keyboard is
+            // already up. When this step holds nothing missing, the press falls
+            // back to the step that does.
+            const el = fieldRefs[wizardKey]?.current;
+            showRequiredErrors(collectRequiredErrors());
+            if (!el) return;
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            el.querySelector?.('input,textarea')?.focus();
+          }}
           onBack={() => setStepIdx(i => Math.max(0, i - 1))}
           onNext={() => {
             // ── THE SERVICE IS SETTLED WHEN THE DESCRIPTION IS ────────────────

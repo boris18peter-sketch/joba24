@@ -31,7 +31,7 @@ const H = 56;
  */
 export default function PublishSliderFooter({
   step, isLast, canNext, missing,
-  onBack, onNext,
+  onBack, onNext, onMissing,
   onPublish, publishing, publishingLabel, publishLabel, publishIcon, highlight,
   isEditMode, onPreview, previewLabel,
   category, city,
@@ -119,8 +119,19 @@ export default function PublishSliderFooter({
 
         <button
           type="button"
-          onClick={isLast ? onPublish : onNext}
-          disabled={!primaryEnabled}
+          onClick={() => {
+            // ── A GREY BUTTON THAT DOES NOTHING TEACHES NOTHING ───────────────
+            // The action stays disabled until the step is answered, but pressing
+            // it anyway is the moment the publisher is asking "what is missing?"
+            // So the press is caught and the missing field is opened and focused
+            // for them, instead of being swallowed. Publishing is never routed
+            // this way: a second press while publishing stays impossible.
+            if (isLast) { if (!publishing) onPublish?.(); return; }
+            if (!primaryEnabled) { onMissing?.(); return; }
+            onNext?.();
+          }}
+          disabled={isLast ? !!publishing : false}
+          aria-disabled={!primaryEnabled}
           style={{
             flex: 1, height: H, borderRadius: 14, border: 'none',
             fontSize: 16.5, fontWeight: 800,

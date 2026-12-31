@@ -656,7 +656,7 @@ export const en = {
     ct_num_hours: 'Number of hours',
     ct_from_schedule: 'Calculated from selected slots ✓',
     ct_auto_calc: '⚡ Auto calculation',
-    ct_total: 'Total to pay',
+    ct_total: 'Total budget',
     ct_enter_rate: 'Enter an hourly rate to calculate the final price',
     ct_enter_rate_hours: 'Enter an hourly rate and number of hours to calculate the final price',
     ct_price_locked: '⛔ Cannot change price — there are active applications',

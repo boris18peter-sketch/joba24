@@ -272,18 +272,47 @@ export default function PriceSuggestion({
           borderRadius: 16,
           padding: '16px 16px 14px',
         }}>
-          <div dir="ltr" style={{
-            fontSize: 40, fontWeight: 900, color: 'var(--brand-primary)',
-            letterSpacing: -1.6, lineHeight: 1,
-            textAlign: isRTL ? 'right' : 'left',
-          }}>
-            ₪{amount}{suffix}
-          </div>
+          {/* ── THE FIGURE IS THE ACTION ─────────────────────────────────────
+              Tapping the recommendation used to do nothing at all: the price
+              only moved after a second, smaller button was pressed, so the one
+              thing on screen that looks like the answer was the one thing that
+              was not. The figure and its range are now the control that fills
+              the budget — one tap, immediately — and the reasoning stays a
+              separate control below it, so reading "איך חישבנו" never also
+              changes the price. */}
+          <button
+            type="button"
+            onClick={accept}
+            aria-label={t('ps_use_recommended', 'השתמש במחיר המומלץ')}
+            style={{
+              display: 'block', width: '100%', padding: 0, border: 'none',
+              background: 'none', textAlign: 'inherit', font: 'inherit',
+              cursor: 'pointer', minHeight: 'unset', WebkitTapHighlightColor: 'transparent',
+            }}
+          >
+            <div dir="ltr" style={{
+              fontSize: 40, fontWeight: 900, color: 'var(--brand-primary)',
+              letterSpacing: -1.6, lineHeight: 1,
+              textAlign: isRTL ? 'right' : 'left',
+            }}>
+              ₪{amount}{suffix}
+            </div>
 
-          <div style={{ fontSize: 13.5, color: 'var(--text-2)', fontWeight: 500, marginTop: 9 }}>
-            {t('ps_range_label', 'טווח מחירים משוער')}:{' '}
-            <span dir="ltr" style={{ fontWeight: 700, color: 'var(--text-1)' }}>{low}–{high} ₪{suffix}</span>
-          </div>
+            <div style={{ fontSize: 13.5, color: 'var(--text-2)', fontWeight: 500, marginTop: 9 }}>
+              {t('ps_range_label', 'טווח מחירים משוער')}:{' '}
+              <span dir="ltr" style={{ fontWeight: 700, color: 'var(--text-1)' }}>{low}–{high} ₪{suffix}</span>
+            </div>
+
+            <div style={{
+              display: 'flex', alignItems: 'center', gap: 4, marginTop: 6,
+              fontSize: 12.5, fontWeight: 800,
+              color: applied ? 'var(--color-success)' : 'var(--brand-primary)',
+            }}>
+              {applied
+                ? <><Check size={14} strokeWidth={3} /> {t('ps_price_updated', 'המחיר עודכן')}</>
+                : <>{t('ps_tap_to_apply', 'לחץ לעדכון התקציב')} <Chevron size={14} /></>}
+            </div>
+          </button>
 
           {/* ── THE CALCULATION, ONE TAP AWAY ────────────────────────────────
               The figure answers the question the screen asks, so it stays the

@@ -69,12 +69,18 @@ export default function SliderWorkerGroup({ category, city }) {
               ))}
             </div>
           )}
+          {/* ── TWO LINES, NOT ONE TRUNCATED ONE ────────────────────────────
+              The sentence now ends with "למשימה שלך", which is the whole point
+              of it — and on a phone that made it longer than the row. Clipped
+              with an ellipsis it would have lost exactly the words that make it
+              personal, so it wraps instead: the band is sized for two lines and
+              the buttons under it stay where they were. */}
           <span style={{
-            fontSize: 15, fontWeight: 700, color: 'var(--text-2)',
-            lineHeight: 1.3, minWidth: 0,
-            overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+            fontSize: 14.5, fontWeight: 700, color: 'var(--text-2)',
+            lineHeight: 1.25, minWidth: 0,
+            whiteSpace: 'normal', textAlign: 'start',
           }}>
-            {count} בעלי מקצוע מתאימים{hasCity ? ` ב${city}` : ''}
+            {count} בעלי מקצוע מתאימים{hasCity ? ` ב${city}` : ''} למשימה שלך
           </span>
         </motion.div>
       )}

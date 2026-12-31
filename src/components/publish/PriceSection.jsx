@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { HelpCircle } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -29,13 +30,29 @@ export default function PriceSection({
   });
 
   // ── THE HOURLY ANSWER: a rate, a number of hours, and the total ────────────
+  // An hourly job is TWO answers, and the second one is the one people forget:
+  // finishing the rate and closing the keyboard felt like finishing the
+  // question, so the hours stayed empty and the total stayed ₪0. Confirming the
+  // rate therefore hands the cursor straight to the hours — one less tap, and
+  // the second box is impossible to miss.
+  const rateRef = useRef(null);
+  const hoursRef = useRef(null);
+  const handOverToHours = () => {
+    if (scheduleDriven || hasActiveApplications) return;
+    if (!form.hourly_rate || form.hours) return;
+    hoursRef.current?.focus();
+  };
+
   const hourlyFields = (
     <>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
         <div>
           <Input type="text" inputMode="numeric" pattern="[0-9]*" placeholder="50"
+            ref={rateRef}
             value={form.hourly_rate}
             onChange={e => { if (hasActiveApplications) return; const v = e.target.value.replace(/[^0-9]/g, ''); updateHourly('hourly_rate', v); clearError?.(); }}
+            onBlur={handOverToHours}
+            onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); handOverToHours(); } }}
             disabled={hasActiveApplications}
             className={slider ? 'j-answer-lg' : undefined}
             style={fieldStyle({ height: slider ? 60 : 48, fontSize: 18, fontWeight: 600 })}
@@ -49,6 +66,7 @@ export default function PriceSection({
             </div>
           ) : (
             <Input type="text" inputMode="decimal" pattern="[0-9.]*" placeholder="3"
+              ref={hoursRef}
               value={form.hours}
               onChange={e => { if (hasActiveApplications) return; const v = e.target.value.replace(/[^0-9.]/g, ''); updateHourly('hours', v); clearError?.(); }}
               disabled={hasActiveApplications}
