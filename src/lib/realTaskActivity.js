@@ -46,7 +46,38 @@ export const RUNNING_ACTIVITY_STATES = ['active', 'stale'];
 
 /** Is this task still live work? */
 export function isTrackableTask(task) {
-  return Boolean(task && task.id && TRACKABLE_STATUSES.includes(task.status));
+  if (!task || !task.id || !TRACKABLE_STATUSES.includes(task.status)) return false;
+  // ── THE TASK'S OWN EXPIRY ENDS ITS CARD ──────────────────────────────────
+  // An expiry the publisher set is the task's own end: once it has passed, the
+  // job is not live work any more, so the Lock Screen card closes with it. A
+  // task with no expiry stays live indefinitely (the marketplace's own rule),
+  // and only a date that genuinely passed is treated as an end.
+  if (task.expires_at) {
+    const at = Date.parse(task.expires_at);
+    if (Number.isFinite(at) && at < Date.now()) return false;
+  }
+  return true;
+}
+
+/**
+ * How long a finished job's card may stay up for its rating ask.
+ *
+ * ── A CARD IS NOT A DECORATION ─────────────────────────────────────────────
+ * A completed task's card was kept on the Lock Screen until the person rated it,
+ * with no limit — so a job finished days ago, never rated, was still sitting on
+ * the Lock Screen beside the one they were doing now. That is the "the widget
+ * stays on for ages" report. The ask is a moment, not a state: it is given half
+ * an hour, which is longer than anyone takes to glance at their phone after
+ * finishing a job, and after that the card closes on the next pass.
+ */
+export const RATING_CARD_MINUTES = 30;
+
+/** Has this finished task's card still got its rating moment? */
+export function isWithinRatingWindow(task) {
+  const raw = task?.completed_at || task?.updated_date || '';
+  const at = Date.parse(raw);
+  if (!Number.isFinite(at)) return false;
+  return Date.now() - at < RATING_CARD_MINUTES * 60 * 1000;
 }
 
 /**

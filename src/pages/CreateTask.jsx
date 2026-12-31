@@ -518,6 +518,12 @@ export default function CreateTask() {
     autoDescription.resetForCategory();
   };
 
+  // ── WHAT THE PUBLISHER CHOSE BY HAND ─────────────────────────────────────
+  // Bumped on every category or service the publisher taps. It is the only
+  // signal that separates "I decided this" from "the form guessed it from my
+  // words" — and the guess must never win over the decision (see useServiceSync).
+  const [manualPick, setManualPick] = useState(0);
+
   // Every service this task is published with — the primary plus any the
   // publisher added (see useTaskServices).
   const taskServices = useTaskServices(form.category, handleCategoryPick);
@@ -534,8 +540,15 @@ export default function CreateTask() {
     const services = group?.services || [];
     const direct = services.length === 1 && services[0].value === key;
     setRootKey(key);
+    setManualPick(n => n + 1);
     taskServices.reset();
     handleCategoryPick(direct ? key : '');
+  };
+
+  // A tap on a service chip is the same decision as a tap on a category tile.
+  const pickService = (value) => {
+    setManualPick(n => n + 1);
+    taskServices.toggle(value);
   };
 
   // The words the chosen service already implies, so moving on without typing
@@ -749,6 +762,7 @@ export default function CreateTask() {
     map: globalMap,
     currentKey: form.category,
     translate: t,
+    manualSignature: manualPick,
     onSwitch: (next) => {
       // The category's own answers belonged to the old service, so they go with
       // it — leaving them behind published one service's answers under another.
@@ -771,6 +785,10 @@ export default function CreateTask() {
   useEffect(() => {
     if (isEditMode || !rootKey || form.category) return;
     if (!rootServices.length) return;
+    // Where the picker is on screen, the PICKER decides: filling the service in
+    // from the old text the moment a category opens made the publisher's own tap
+    // a second service while the guess stayed primary (see PublishFirstStep).
+    if (isTilesForm) return;
     const match = bestServiceForText({
       text: `${form.description || ''} ${form.title || ''}`,
       services: rootServices,
@@ -2345,7 +2363,7 @@ export default function CreateTask() {
                   activeRoot={rootKey}
                   descriptionRequired={taskServices.all.some(isOtherCategoryKey)}
                   onPickCategory={pickCategoryTile}
-                  onPickService={taskServices.toggle}
+                  onPickService={pickService}
                 >
                   {sections.description}
                 </PublishFirstStep>

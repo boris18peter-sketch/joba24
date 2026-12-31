@@ -72,7 +72,7 @@ export const fil = {
   ben_fixed_heading: 'Kailangan ng tulong sa isang bagay?',
   ben_s1_title: '5,000+ propesyonal',
   ben_s1_body: 'Handa kang tulungan.',
-  ben_s2_title: '10 minuto sa average',
+  ben_s2_title: '3 minuto sa average',
   ben_s2_body: 'Para sa unang alok.',
   ben_s3_title: 'Hindi sure kung magkano ang iaalok?',
   ben_s3_body: 'Tinutulungan ka ng AI na magtakda ng budget.',

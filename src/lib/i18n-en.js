@@ -537,7 +537,7 @@ export const en = {
     ben_fixed_heading: 'Need a hand with something?',
     ben_s1_title: '5,000+ professionals',
     ben_s1_body: 'Ready to help you.',
-    ben_s2_title: '10 minutes on average',
+    ben_s2_title: '3 minutes on average',
     ben_s2_body: 'To get your first offer.',
     ben_s3_title: 'Not sure what to offer?',
     ben_s3_body: 'AI helps you set a budget.',

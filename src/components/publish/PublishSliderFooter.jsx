@@ -33,7 +33,7 @@ export default function PublishSliderFooter({
   step, isLast, canNext, missing,
   onBack, onNext,
   onPublish, publishing, publishingLabel, publishLabel, publishIcon, highlight,
-  isEditMode, onPreview, previewLabel, noPayLabel,
+  isEditMode, onPreview, previewLabel,
   category, city,
 }) {
   const primaryEnabled = isLast ? !publishing : !!canNext;
@@ -63,17 +63,14 @@ export default function PublishSliderFooter({
         // Two quiet things beside the action, and neither takes height from it:
         // the reassurance that publishing costs nothing today, and the way to
         // look the task over first.
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-          <span style={{
-            display: 'flex', alignItems: 'center', gap: 5,
-            fontSize: 12, fontWeight: 600, color: 'var(--color-success)', lineHeight: 1.3,
-          }}>
-            <span style={{
-              width: 6, height: 6, borderRadius: '50%', flexShrink: 0,
-              background: 'var(--color-success)',
-            }} />
-            {noPayLabel}
-          </span>
+        // ── THE REASSURANCE LIVES IN THE LIST, NOT HERE ─────────────────────
+        // "ללא תשלום מראש וללא התחייבות" used to sit in this bar, beside the
+        // action, where it was read as small print. It is now the fourth line of
+        // the "מכאן אנחנו דואגים לשאר!" list on this very screen, where it is
+        // read as a promise rather than a footnote. It is deliberately not in
+        // both places: the same sentence twice on one screen stops being read at
+        // all. `noPayLabel` is kept as a prop so the caller is unchanged.
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8, minHeight: 34 }}>
           {!isEditMode && onPreview && (
             <button
               type="button"

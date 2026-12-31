@@ -28,6 +28,7 @@ export default function useServiceSync({
   currentKey,
   onSwitch,
   translate,
+  manualSignature,
 }) {
   const [note, setNote] = useState(null);
   // The translator's identity can change without the text changing; a ref keeps
@@ -63,12 +64,32 @@ export default function useServiceSync({
   }, []);
   useEffect(() => () => { if (noteTimer.current) clearTimeout(noteTimer.current); }, []);
 
+  // ── A CHOICE MADE BY HAND OUTRANKS ONE GUESSED FROM THE TEXT ──────────────
+  // The text is the source only until the publisher answers the question
+  // themselves. When they went back, picked a different service and moved on,
+  // the description still described the PREVIOUS job — so a pass that ran a
+  // moment later read those old words and quietly put the old service back. The
+  // form then looked as if the new choice had never been made, and the task was
+  // published under the old one.
+  //
+  // Every manual pick bumps `manualSignature`. The text that was on screen at
+  // that moment is recorded, and no pass runs against that same text: the guess
+  // only resumes once the publisher actually writes something new, which is the
+  // one moment its answer can be different from theirs.
+  const manualRef = useRef({ sig: manualSignature, text: null });
+  const heldTextRef = useRef(null);
+  if (manualRef.current.sig !== manualSignature) {
+    manualRef.current = { sig: manualSignature, text: String(text || '') };
+    heldTextRef.current = manualRef.current.text;
+  }
+
   const sync = useCallback(() => {
     // An EMPTY selection is the case this must not skip: a publisher who picked
     // only the main category ("חשמל") and then wrote the job out has exactly the
     // information needed to name the service, and requiring a choice first is
     // what made the description count for nothing and blocked publishing.
     if (!enabled) return null;
+    if (heldTextRef.current !== null && heldTextRef.current === String(text || '')) return null;
     const services = String(serviceSignature || '').split('|').filter(Boolean);
     if (services.length < 2) return null;
 

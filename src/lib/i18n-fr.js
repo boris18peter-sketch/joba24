@@ -643,7 +643,7 @@ export const fr = {
     ben_fixed_heading: 'Besoin d\'aide pour quelque chose ?',
     ben_s1_title: 'Plus de 5 000 pros',
     ben_s1_body: 'Prêts à vous aider.',
-    ben_s2_title: '10 minutes en moyenne',
+    ben_s2_title: '3 minutes en moyenne',
     ben_s2_body: 'Pour recevoir votre première offre.',
     ben_s3_title: 'Vous ne savez pas combien proposer ?',
     ben_s3_body: 'L\'IA vous aide à fixer un budget.',

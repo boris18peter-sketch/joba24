@@ -72,7 +72,7 @@ export const hi = {
   ben_fixed_heading: 'किसी काम में मदद चाहिए?',
   ben_s1_title: '5,000+ पेशेवर',
   ben_s1_body: 'आपकी मदद के लिए तैयार।',
-  ben_s2_title: 'औसतन 10 मिनट',
+  ben_s2_title: 'औसतन 3 मिनट',
   ben_s2_body: 'पहली पेशकश पाने के लिए।',
   ben_s3_title: 'समझ नहीं आ रहा कितना देना है?',
   ben_s3_body: 'AI बजट तय करने में मदद करता है।',

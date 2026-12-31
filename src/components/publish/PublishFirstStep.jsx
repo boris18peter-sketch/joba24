@@ -103,6 +103,15 @@ export default function PublishFirstStep({
   const [addingMore, setAddingMore] = useState(false);
   const chipsVisible = !hasService || addingMore;
 
+  // ── A NEW TRADE STARTS WITH ITS OWN ANSWER ────────────────────────────────
+  // The list of services is opened for a reason — the "+" that adds a second one
+  // to the trade already chosen. Carried into the NEXT trade it means the new
+  // category's chips never fold: the publisher picks a service and the row stays
+  // open, so it reads as if the choice had not been taken. Changing the category
+  // puts the list back to its resting state, which is what makes the fold after
+  // a pick visible every single time.
+  useEffect(() => { setAddingMore(false); }, [selectedRoot?.key]);
+
   // ── SCROLL ONLY WHEN THE PUBLISHER CHOSE ──────────────────────────────────
   // A prefilled category opens the screen with its sections already there; that
   // is the resting state, not a reveal, so the first render never scrolls.
@@ -197,7 +206,17 @@ export default function PublishFirstStep({
                     <motion.button
                       key={service.value}
                       type="button"
-                      onClick={() => onPickService?.(service.value)}
+                      onClick={() => {
+                        onPickService?.(service.value);
+                        // ── THE ANSWER FOLDS, EVERY TIME ────────────────────
+                        // A row of services that stays open after the choice
+                        // gives no sign that the question was answered, and the
+                        // next thing on the screen (the description) is what the
+                        // publisher is looking for by then. The chosen service
+                        // remains as its own bubble with the "+" beside it, so
+                        // adding another is one tap away.
+                        setAddingMore(false);
+                      }}
                       aria-pressed={active}
                       initial={reduce ? false : { opacity: 0, y: 5 }}
                       animate={{ opacity: 1, y: 0 }}

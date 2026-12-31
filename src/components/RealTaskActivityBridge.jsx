@@ -34,6 +34,7 @@ import {
   buildRealSnapshot,
   contentKeyOf,
   isLiveForRole,
+  isWithinRatingWindow,
   planActivityStep,
   selectOpenPublisherTask,
   selectTrackedTask,
@@ -154,7 +155,12 @@ async function verifyLiveCards(activities, userId) {
         .filter({ task_id: task.id, reviewer_id: userId }, { limit: 1 })
         .catch(() => ({ items: [] }));
       const rows = Array.isArray(reviewed) ? reviewed : (reviewed?.items || []);
-      if (!rows.length) live.push({ taskId: card.taskId, role: card.role });
+      // …for half an hour, and never for ever: an unrated job used to keep its
+      // card on the Lock Screen indefinitely, which is what made a widget from
+      // days ago sit beside the work of today.
+      if (!rows.length && isWithinRatingWindow(task)) {
+        live.push({ taskId: card.taskId, role: card.role });
+      }
     }
   }
   return live;

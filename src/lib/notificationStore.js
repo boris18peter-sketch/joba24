@@ -22,6 +22,46 @@ const MAX_VISIBLE = 3;
 const listeners = new Set();
 let active = [];
 
+/**
+ * ── ONE EVENT, ONE NOTIFICATION ─────────────────────────────────────────────
+ * These types describe events the server ALSO delivers as a device push (the
+ * notify* functions: a new application, a chat message, a status change, a
+ * review, a cancellation…). With notifications allowed on the phone, showing
+ * the in-app banner for the same event means the person reads the same sentence
+ * twice — once from the system, once from the app.
+ *
+ * So while the device is receiving pushes, these types are recorded and shown
+ * in the notification list, but they are not raised as banners. Everything NOT
+ * in this set is in-app only (a boost that became available, for example) and is
+ * always raised: silence there would be a notification nobody ever sees.
+ *
+ * The list is explicit rather than "everything except…", so a new type keeps its
+ * banner until someone decides it is pushed too — the safe default when the
+ * alternative is losing a notification.
+ */
+export const DEVICE_PUSHED_TYPES = new Set([
+  'task_taken',
+  'worker_on_the_way',
+  'worker_arrived',
+  'worker_done',
+  'worker_left_task',
+  'task_cancelled_worker',
+  'new_message',
+  'new_review',
+  'application_received',
+  'application_sent',
+  'application_rejected',
+  'approval_revoked',
+  'no_show_reported',
+]);
+
+let devicePushEnabled = false;
+
+/** Set by the permission gate: is this device actually receiving pushes now? */
+export function setDevicePushEnabled(value) {
+  devicePushEnabled = Boolean(value);
+}
+
 function emit() {
   listeners.forEach((fn) => fn(active));
 }

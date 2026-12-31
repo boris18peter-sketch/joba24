@@ -566,7 +566,7 @@ export const he = {
     ben_fixed_heading: 'צריך עזרה במשהו?',
     ben_s1_title: '5,000+ בעלי מקצוע',
     ben_s1_body: 'מוכנים לעזור לך.',
-    ben_s2_title: '10 דקות בממוצע',
+    ben_s2_title: '3 דקות בממוצע',
     ben_s2_body: 'למציאת בעל מקצוע שמוכן לעזור.',
     ben_s3_title: 'כאן אתה מחליט כמה לשלם',
     ben_s3_body: 'ה־AI עוזר לקבוע תקציב.',

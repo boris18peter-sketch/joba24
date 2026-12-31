@@ -681,7 +681,7 @@ export const es = {
     ben_fixed_heading: '¿Necesitas ayuda con algo?',
     ben_s1_title: '+5.000 profesionales',
     ben_s1_body: 'Listos para ayudarte.',
-    ben_s2_title: '10 minutos de media',
+    ben_s2_title: '3 minutos de media',
     ben_s2_body: 'Para recibir tu primera oferta.',
     ben_s3_title: '¿No sabes cuánto ofrecer?',
     ben_s3_body: 'La IA te ayuda a fijar el presupuesto.',
