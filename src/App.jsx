@@ -21,6 +21,7 @@ import AdminRoute from '@/components/AdminRoute';
 import { TaskSheetProvider } from '@/lib/TaskSheetContext';
 import AppErrorBoundary from '@/components/AppErrorBoundary';
 import GlobalPopups from '@/components/GlobalPopups';
+import PushMirrorGate from '@/components/PushMirrorGate';
 import AppRatingPrompt from '@/components/AppRatingPrompt';
 import TaskDetailSheet from '@/components/TaskDetailSheet';
 import DeepLinkHandler from '@/components/DeepLinkHandler';
@@ -300,6 +301,9 @@ const AuthenticatedApp = () => {
 
   return (
     <div style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden' }}>
+      {/* Keeps the in-app banner stack in step with what the phone itself is
+          delivering, so one event is never read twice. Renders nothing. */}
+      <PushMirrorGate />
       <GlobalPopups />
       {/* The store rating ask — raised by a success flow, never on launch */}
       <AppRatingPrompt />

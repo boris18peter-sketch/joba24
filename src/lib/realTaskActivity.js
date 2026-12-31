@@ -46,17 +46,11 @@ export const RUNNING_ACTIVITY_STATES = ['active', 'stale'];
 
 /** Is this task still live work? */
 export function isTrackableTask(task) {
-  if (!task || !task.id || !TRACKABLE_STATUSES.includes(task.status)) return false;
-  // ── THE TASK'S OWN EXPIRY ENDS ITS CARD ──────────────────────────────────
-  // An expiry the publisher set is the task's own end: once it has passed, the
-  // job is not live work any more, so the Lock Screen card closes with it. A
-  // task with no expiry stays live indefinitely (the marketplace's own rule),
-  // and only a date that genuinely passed is treated as an end.
-  if (task.expires_at) {
-    const at = Date.parse(task.expires_at);
-    if (Number.isFinite(at) && at < Date.now()) return false;
-  }
-  return true;
+  // `expires_at` is the POSTING's expiry — when the task stops taking
+  // applications — not the end of the work. A job taken and running right now
+  // can easily carry a date that has passed, so it must never be read as "this
+  // card is over". The status is the only evidence that the work ended.
+  return Boolean(task && task.id && TRACKABLE_STATUSES.includes(task.status));
 }
 
 /**

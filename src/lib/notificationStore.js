@@ -97,7 +97,14 @@ export const notificationStore = {
     const key = eventKey(notification);
     if (active.some((n) => eventKey(n) === key)) return;
 
+    // The history is written FIRST and unconditionally: it is what the
+    // notifications screen and the unread badge read, so suppressing a banner
+    // can never lose the event itself.
     persist(notification);
+
+    // The device already showed this one — see DEVICE_PUSHED_TYPES above.
+    if (devicePushEnabled && DEVICE_PUSHED_TYPES.has(notification.type)) return;
+
     const notifObj = { ...notification, id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}` };
     // Newest first: the banner the user just earned is the one they read.
     active = [notifObj, ...active].slice(0, MAX_VISIBLE);
